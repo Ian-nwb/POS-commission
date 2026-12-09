@@ -1,13 +1,19 @@
-# SITE_ADDRESS is a domain in production (Caddy then gets HTTPS certificates
-# automatically) or ":80" for a local run.
+# SITE_ADDRESS is a domain (Caddy then gets HTTPS certificates automatically) or a port
+# such as ":80" when something in front already handles HTTPS, as on Render.
+# API_UPSTREAM is where the API is: "api:8080" in Docker Compose, its private host:port on Render,
+# or a public address such as "https://pos-api-xxxx.onrender.com". The Host header must name the upstream for hosts that route by it.
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
 	handle /api/* {
-		reverse_proxy api:8080
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			header_up Host {upstream_hostport}
+		}
 	}
 	handle /healthz {
-		reverse_proxy api:8080
+		reverse_proxy {$API_UPSTREAM:api:8080} {
+			header_up Host {upstream_hostport}
+		}
 	}
 	handle {
 		root * /srv
