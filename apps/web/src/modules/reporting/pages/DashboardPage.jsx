@@ -15,7 +15,7 @@ const num = (v) => sortValue(v ?? '', true)
 const money2 = (n) => n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 // useReport loads one report for the dashboard's 14 days and returns its body rows as objects keyed by header.
-function useReport(key, from, to, branch) {
+function useReport(key, from, to, branch, need) {
   const q = useQuery({
     queryKey: ['reporting', 'dashboard', key, from, to, branch],
     queryFn: () => api(`/reporting/reports/${key}`, { query: { from, to, branch } }),
@@ -25,7 +25,10 @@ function useReport(key, from, to, branch) {
   })
   const t = q.data
   const rows = t ? t.rows.slice(0, t.rows.length - (t.totals ?? 0)).map((r) => Object.fromEntries(t.columns.map((c, i) => [c.header, r[i]]))) : null
-  return { rows, loading: q.isLoading || !from, error: q.error }
+  // A renamed column would otherwise leave its chart silently empty.
+  const missing = t && need.filter((h) => !t.columns.some((c) => c.header === h))
+  const error = q.error || (missing?.length ? new Error(`The ${t.title} report no longer has the column ${missing.join(', ')}.`) : null)
+  return { rows: error ? [] : rows, loading: q.isLoading || !from, error }
 }
 
 // bars turns report rows into BarList rows, largest first; past `limit` the rest fold into "Other".
@@ -76,10 +79,10 @@ export default function DashboardPage() {
   const to = d?.date
   const from = to && addDays(to, -13)
   const link = (key) => `/reports/${key}?${new URLSearchParams({ period: 'custom', from: from ?? '', to: to ?? '', ...(branch && { branch }) })}`
-  const hours = useReport('sales-by-hour', from, to, branch)
-  const payments = useReport('sales-by-payment', from, to, branch)
-  const products = useReport('sales-by-product', from, to, branch)
-  const categories = useReport('sales-by-category', from, to, branch)
+  const hours = useReport('sales-by-hour', from, to, branch, ['Hour', 'Net sales', 'Sales', 'Share of sales'])
+  const payments = useReport('sales-by-payment', from, to, branch, ['Method', 'Net', 'Payments'])
+  const products = useReport('sales-by-product', from, to, branch, ['Product', 'Net sales', 'Qty sold', 'Share'])
+  const categories = useReport('sales-by-category', from, to, branch, ['Category', 'Net sales', 'Qty sold', 'Share'])
   const days = (d?.days ?? []).map((x) => ({
     key: x.date,
     label: short(x.date),
