@@ -1,0 +1,35 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+bin/
+*.wasm
+apps/web/public/wasm_exec.js
+coverage/
+
+# Env and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# Editors and OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Go
+*.test
+*.out
+.data/
+
+# End-to-end test output
+apps/web/test-results/
+apps/web/playwright-report/
