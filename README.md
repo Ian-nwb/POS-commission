@@ -67,7 +67,7 @@ HTTP on port 80.
 
 ## Hosting
 
-Production runs on Vercel (web app), Render (API) and MongoDB Atlas. See
+Production runs on Render (web app and API) and MongoDB Atlas. See
 [docs/deploy.md](docs/deploy.md). User guides for each role are in
 [docs/guides](docs/guides/README.md).
 
