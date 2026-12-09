@@ -7,4 +7,4 @@
 | [Inventory clerk](inventory-clerk.md) | Stock in, adjustments, transfers, counts and reorder |
 | [Owner](owner.md) | First setup, branches, users and roles, prices, reports |
 | [Counter PC setup](counter-pc-setup.md) | Turning a Windows PC into a register |
-| [Deploying](../deploy.md) | Hosting on MongoDB Atlas, Render and Vercel |
+| [Deploying](../deploy.md) | Hosting on Render and MongoDB Atlas |
