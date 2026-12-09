@@ -1,0 +1,37 @@
+# Render Blueprint for the API. The web app is deployed on Vercel (apps/web/vercel.json)
+# and the database is MongoDB Atlas. See docs/deploy.md.
+services:
+  - type: web
+    name: pos-api
+    runtime: docker
+    region: singapore
+    # Starter or above: the free plan sleeps when idle, which stops the event worker and the
+    # register checks, and makes the first request after a pause take about a minute.
+    plan: starter
+    dockerfilePath: ./infra/docker/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - apps/api/**
+        - apps/posengine/**
+        - infra/docker/api.Dockerfile
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        value: pos
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEFAULT_CURRENCY
+        value: PHP
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Manila
+      - key: BOOTSTRAP_OWNER_USERNAME
+        sync: false
+      - key: BOOTSTRAP_OWNER_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_OWNER_NAME
+        sync: false
