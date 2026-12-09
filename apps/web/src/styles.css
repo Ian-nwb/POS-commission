@@ -1,0 +1,46 @@
+@import "tailwindcss";
+@import "@fontsource/inter/400.css";
+@import "@fontsource/inter/500.css";
+@import "@fontsource/inter/600.css";
+@import "@fontsource/inter/700.css";
+
+@theme {
+  /* Reset the default palette so only project tokens exist. */
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-canvas: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef0f3;
+  --color-border: #e2e5ea;
+  --color-border-strong: #cbd0d8;
+  --color-ink: #16191f;
+  --color-ink-secondary: #4b5361;
+  --color-ink-muted: #687080;
+  --color-accent: #1b4d7e;
+  --color-accent-hover: #153d64;
+  --color-accent-subtle: #e9f0f7;
+  --color-success: #1c6b45;
+  --color-success-subtle: #e7f3ec;
+  --color-warning: #8a5300;
+  --color-warning-subtle: #fbf1e0;
+  --color-danger: #a8261b;
+  --color-danger-subtle: #fbeae8;
+
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+
+  --shadow-float: 0 4px 12px rgb(22 25 31 / 0.08);
+}
+
+@layer base {
+  html { font-size: 14px; }
+  body { @apply bg-canvas text-ink font-sans antialiased; }
+  :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  .tabular { font-feature-settings: "tnum"; }
+}
