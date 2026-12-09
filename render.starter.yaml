@@ -1,4 +1,5 @@
-# Render Blueprint: the Go API and the web app. The database is MongoDB Atlas. See docs/deploy.md.
+# Render Blueprint for store use: pos-api on Starter, pos-web reaching it over the private network.
+# In Render's New Blueprint form, set Blueprint Path to render.starter.yaml. See docs/deploy.md.
 services:
   - type: web
     name: pos-api
@@ -6,7 +7,6 @@ services:
     region: singapore
     # Starter or above: the free plan sleeps when idle, which stops the event worker and the
     # register checks, and makes the first request after a pause take about a minute.
-    # For a trial with both services free, deploy the `free` branch instead.
     plan: starter
     dockerfilePath: ./infra/docker/api.Dockerfile
     dockerContext: .
