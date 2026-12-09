@@ -15,7 +15,7 @@ export default {
     { group: 'Sales', to: '/sales/end-of-day', label: 'End of day', icon: CalendarCheck, perm: PERM.view },
     { group: 'Sales', to: '/sales/approvals', label: 'Approvals log', icon: ShieldCheck, perm: PERM.view },
     { group: 'Sales', to: '/sales/exceptions', label: 'Sync exceptions', icon: TriangleAlert, perm: PERM.exceptions },
-    { group: 'Settings', to: '/settings/sales', label: 'Sales', icon: Settings2 },
+    { group: 'Settings', to: '/settings/sales', label: 'Sales', icon: Settings2, perm: PERM.settings },
   ],
   routes: [
     { path: 'sales/history', title: 'Sales', perm: PERM.view, element: <SalesPage /> },
@@ -25,6 +25,6 @@ export default {
     { path: 'sales/end-of-day', title: 'End of day', perm: PERM.view, element: <DaySummaryPage /> },
     { path: 'sales/approvals', title: 'Approvals log', perm: PERM.view, element: <ApprovalsPage /> },
     { path: 'sales/exceptions', title: 'Sync exceptions', perm: PERM.exceptions, element: <ExceptionsPage /> },
-    { path: 'settings/sales', title: 'Sales settings', element: <SalesSettingsPage /> },
+    { path: 'settings/sales', title: 'Sales settings', perm: PERM.settings, element: <SalesSettingsPage /> },
   ],
 }
