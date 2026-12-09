@@ -1,5 +1,4 @@
-# Render Blueprint for the API. The web app is deployed on Vercel (apps/web/vercel.json)
-# and the database is MongoDB Atlas. See docs/deploy.md.
+# Render Blueprint: the Go API and the web app. The database is MongoDB Atlas. See docs/deploy.md.
 services:
   - type: web
     name: pos-api
@@ -7,6 +6,7 @@ services:
     region: singapore
     # Starter or above: the free plan sleeps when idle, which stops the event worker and the
     # register checks, and makes the first request after a pause take about a minute.
+    # For a trial with both services free, deploy the `free` branch instead.
     plan: starter
     dockerfilePath: ./infra/docker/api.Dockerfile
     dockerContext: .
@@ -22,7 +22,7 @@ services:
       - key: MONGO_URI
         sync: false
       - key: MONGO_DB
-        value: pos
+        value: posapp
       - key: JWT_SECRET
         generateValue: true
       - key: DEFAULT_CURRENCY
@@ -35,3 +35,30 @@ services:
         sync: false
       - key: BOOTSTRAP_OWNER_NAME
         sync: false
+
+  # The web app, served by Caddy, which forwards /api to pos-api over Render's private network.
+  # Browsers only talk to this address, so the sign-in cookie stays first-party and no CORS is needed.
+  - type: web
+    name: pos-web
+    runtime: docker
+    region: singapore
+    # Free is enough for a trial: it only serves files and forwards /api. It sleeps after 15 idle
+    # minutes, and the next page load then takes about a minute.
+    plan: free
+    dockerfilePath: ./infra/docker/web.Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - apps/web/**
+        - apps/posengine/**
+        - infra/docker/web.Dockerfile
+        - infra/caddy/**
+    envVars:
+      - key: SITE_ADDRESS
+        value: ":10000"
+      - key: API_UPSTREAM
+        fromService:
+          type: web
+          name: pos-api
+          property: hostport
