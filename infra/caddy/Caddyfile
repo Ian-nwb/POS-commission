@@ -1,0 +1,21 @@
+# SITE_ADDRESS is a domain in production (Caddy then gets HTTPS certificates
+# automatically) or ":80" for a local run.
+{$SITE_ADDRESS::80} {
+	encode zstd gzip
+
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+	handle /healthz {
+		reverse_proxy api:8080
+	}
+	handle {
+		root * /srv
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		# Files without a content hash in their name must be revalidated, or registers keep an old version.
+		@unhashed not path /assets/*
+		header @unhashed Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
