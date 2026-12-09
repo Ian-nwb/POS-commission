@@ -23,16 +23,17 @@ function usePriced(cart, setup) {
       const input = engineInput(cart, setup, await activePromos())
       try {
         const priced = await compute(input)
-        if (live) setState({ priced, input, error: null })
+        if (live) setState({ priced, input, error: null, cart, setup })
       } catch (error) {
-        if (live) setState({ priced: null, input, error })
+        if (live) setState({ priced: null, input, error, cart, setup })
       }
     })()
     return () => {
       live = false
     }
   }, [cart, setup])
-  return cart.lines.length ? state : EMPTY
+  // stale: the cart changed and is being priced again; paying now would charge the old total.
+  return cart.lines.length ? { ...state, stale: state.cart !== cart || state.setup !== setup } : EMPTY
 }
 
 const EMPTY = { priced: null, input: null, error: null }
@@ -43,7 +44,7 @@ export default function Sell() {
   const addProduct = usePos((s) => s.addProduct)
   const clearCart = usePos((s) => s.clearCart)
   const lastPullAt = useSync((s) => s.lastSyncAt)
-  const { priced, input, error } = usePriced(cart, setup)
+  const { priced, input, error, stale } = usePriced(cart, setup)
   const [q, setQ] = useState('')
   const [found, setFound] = useState([])
   const [picks, setPicks] = useState([])
@@ -93,7 +94,7 @@ export default function Sell() {
     add(p, qty)
   }
 
-  const canPay = priced && priced.total > 0
+  const canPay = priced && !stale && priced.total > 0
   const hold = async () => {
     if (!cart.lines.length) return
     await holdOrder(`${cart.lines[0].product.name}${cart.lines.length > 1 ? ` +${cart.lines.length - 1}` : ''}`, cart)
