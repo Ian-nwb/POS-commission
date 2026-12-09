@@ -202,6 +202,9 @@ function VoidModal({ sale, onDone, onCancel }) {
   )
 }
 
+// Units sold in fractions; the same list as the server's catalog Fractional().
+const FRACTIONAL_UNITS = ['kg', 'g', 'l', 'ml', 'm']
+
 function ReturnModal({ sale, returns, onDone, onCancel }) {
   const { setup, shift, cashier, approve, set } = usePos()
   const returnedBefore = (i) => returns.flatMap((r) => r.lines).filter((l) => l.line === i).reduce((n, l) => n + l.qty, 0)
@@ -228,11 +231,13 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
 
   const total = refunds.reduce((n, v) => n + v, 0)
   const picked = lines.map((l, i) => ({ i, q: parseQty(l.qty || '0'), restock: l.restock, left: l.left })).filter((l) => l.q > 0)
+  const partPiece = picked.some((l) => l.q % 1000 !== 0 && !FRACTIONAL_UNITS.includes(sale.lines[l.i].unit))
   const invalid = picked.some((l) => !(l.q <= l.left))
 
   const go = async (exchange) => {
     if (!picked.length) return setError('Enter the quantity to return on at least one item.')
     if (invalid) return setError('A quantity is more than what is left to return.')
+    if (partPiece) return setError('Return whole pieces only. Decimals are for items sold by weight or length.')
     if (!reason.trim()) return setError('Enter a reason.')
     if (!cash) return setError('No cash payment method is set up for refunds.')
     const u = await approve(PERM.return, `Approve return from ${sale.number}`)

@@ -364,7 +364,7 @@ func run() error {
 	}
 	cash -= v.Totals.Total
 	r := sales[19].Lines[0]
-	retQty := r.Qty / 2
+	retQty := r.Qty / 2 / 1000 * 1000 // whole pieces: half of a piece line rounds down
 	if retQty == 0 {
 		retQty = r.Qty
 	}
