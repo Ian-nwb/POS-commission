@@ -1,0 +1,63 @@
+# Render Blueprint for a trial: both services on the free plan, no payment method needed.
+# For store use, deploy render.starter.yaml instead. The database is MongoDB Atlas. See docs/deploy.md.
+services:
+  - type: web
+    name: pos-api
+    runtime: docker
+    region: singapore
+    # Free is for trials. It sleeps after 15 idle minutes: the event worker and the register checks
+    # pause until the next request, which then takes about a minute. Use Starter or above for stores.
+    plan: free
+    dockerfilePath: ./infra/docker/api.Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    buildFilter:
+      paths:
+        - apps/api/**
+        - apps/posengine/**
+        - infra/docker/api.Dockerfile
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: MONGO_URI
+        sync: false
+      - key: MONGO_DB
+        value: posapp
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DEFAULT_CURRENCY
+        value: PHP
+      - key: DEFAULT_TIMEZONE
+        value: Asia/Manila
+      - key: BOOTSTRAP_OWNER_USERNAME
+        sync: false
+      - key: BOOTSTRAP_OWNER_PASSWORD
+        sync: false
+      - key: BOOTSTRAP_OWNER_NAME
+        sync: false
+
+  # The web app, served by Caddy, which forwards /api to pos-api.
+  # Browsers only talk to this address, so the sign-in cookie stays first-party and no CORS is needed.
+  - type: web
+    name: pos-web
+    runtime: docker
+    region: singapore
+    # Free is enough for a trial: it only serves files and forwards /api. It sleeps after 15 idle
+    # minutes, and the next page load then takes about a minute.
+    plan: free
+    dockerfilePath: ./infra/docker/web.Dockerfile
+    dockerContext: .
+    healthCheckPath: /
+    buildFilter:
+      paths:
+        - apps/web/**
+        - apps/posengine/**
+        - infra/docker/web.Dockerfile
+        - infra/caddy/**
+    envVars:
+      - key: SITE_ADDRESS
+        value: ":10000"
+      # pos-api's public address, e.g. https://pos-api-xxxx.onrender.com (shown on its page once created).
+      # With pos-api on a paid plan, its private address (Connect -> Internal, e.g. pos-api:10000) is faster.
+      - key: API_UPSTREAM
+        sync: false
