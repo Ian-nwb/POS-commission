@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { NavLink, Outlet, useMatches, useNavigate } from 'react-router'
-import { Bell, ChevronDown, LogOut, PanelLeftClose, PanelLeftOpen, Store, UserRound } from 'lucide-react'
+import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
+import { Bell, ChevronDown, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen, Store, UserRound } from 'lucide-react'
 import { api, endSession } from '@/shared/api/client'
 import { can, useSession } from '@/shared/auth/session'
 import { useCompany } from '@/shared/lib/format'
@@ -46,36 +46,69 @@ function Sidebar({ collapsed, onToggle }) {
     .flatMap((m) => m.nav)
     .filter((n) => !n.perm || can(principal, n.perm))
 
+  // One menu group is open at a time, so the menu fits on a short laptop screen. Going to a
+  // page opens its group.
+  const { pathname } = useLocation()
+  const activeGroup = items.find((n) => pathname === n.to || pathname.startsWith(n.to + '/'))?.group
+  const [openGroup, setOpenGroup] = useState(activeGroup)
+  const [lastActive, setLastActive] = useState(activeGroup)
+  if (activeGroup !== lastActive) {
+    setLastActive(activeGroup)
+    setOpenGroup(activeGroup)
+  }
+  const isOpen = (g) => g === openGroup
+  const toggleGroup = (g) => setOpenGroup(isOpen(g) ? null : g)
+
   return (
     <nav aria-label="Main" className={`flex shrink-0 flex-col border-r border-border bg-surface-muted ${collapsed ? 'w-14' : 'w-[232px]'}`}>
-      <div className="flex h-14 items-center gap-2 border-b border-border px-4">
+      <div className={`flex h-14 shrink-0 items-center gap-2 border-b border-border ${collapsed ? 'justify-center' : 'px-4'}`}>
         <Store size={20} className="shrink-0 text-accent" aria-hidden />
         {!collapsed && <span className="truncate text-sm font-semibold">{company?.name ?? ''}</span>}
       </div>
-      <div className="flex-1 overflow-y-auto py-3">
+      <div className="flex-1 overflow-y-auto py-2">
         {navGroups.map((g) => {
           const group = items.filter((n) => n.group === g)
           if (!group.length) return null
+          // Single-item groups and the icon rail show their links directly.
+          const foldable = !collapsed && group.length > 1
+          const shown = !foldable || isOpen(g)
           return (
-            <div key={g} className="mb-3">
-              {!collapsed && <p className="px-4 pb-1 text-[11px] font-semibold tracking-[0.04em] uppercase text-ink-muted">{g}</p>}
-              {group.map((n) => (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  title={collapsed ? n.label : undefined}
-                  className={({ isActive }) =>
-                    `relative flex h-8 items-center gap-2.5 px-4 text-sm transition-colors duration-100 ${
-                      isActive
-                        ? 'bg-accent-subtle font-medium text-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent'
-                        : 'text-ink-secondary hover:bg-border/60 hover:text-ink'
-                    }`
-                  }
-                >
-                  <n.icon size={18} className="shrink-0" aria-hidden />
-                  {!collapsed && <span className="truncate">{n.label}</span>}
-                </NavLink>
-              ))}
+            <div key={g} className={collapsed ? 'border-t border-border py-1.5 first:border-t-0' : 'mb-1'}>
+              {!collapsed &&
+                (foldable ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(g)}
+                    aria-expanded={shown}
+                    className={`flex h-7 w-full items-center justify-between px-4 text-[11px] font-semibold tracking-[0.04em] uppercase transition-colors duration-100 hover:text-ink ${
+                      !shown && g === activeGroup ? 'text-accent' : 'text-ink-muted'
+                    }`}
+                  >
+                    {g}
+                    {shown ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+                  </button>
+                ) : (
+                  <p className="flex h-7 items-center px-4 text-[11px] font-semibold tracking-[0.04em] uppercase text-ink-muted">{g}</p>
+                ))}
+              {shown &&
+                group.map((n) => (
+                  <NavLink
+                    key={n.to}
+                    to={n.to}
+                    title={collapsed ? n.label : undefined}
+                    aria-label={collapsed ? n.label : undefined}
+                    className={({ isActive }) =>
+                      `relative flex h-8 items-center gap-2.5 text-sm transition-colors duration-100 ${collapsed ? 'justify-center' : 'px-4'} ${
+                        isActive
+                          ? 'bg-accent-subtle font-medium text-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent'
+                          : 'text-ink-secondary hover:bg-border/60 hover:text-ink'
+                      }`
+                    }
+                  >
+                    <n.icon size={18} className="shrink-0" aria-hidden />
+                    {!collapsed && <span className="truncate">{n.label}</span>}
+                  </NavLink>
+                ))}
             </div>
           )
         })}
@@ -83,7 +116,8 @@ function Sidebar({ collapsed, onToggle }) {
       <button
         type="button"
         onClick={onToggle}
-        className="flex h-10 items-center gap-2.5 border-t border-border px-4 text-sm text-ink-secondary hover:text-ink"
+        title={collapsed ? 'Expand navigation' : undefined}
+        className={`flex h-10 shrink-0 items-center gap-2.5 border-t border-border text-sm text-ink-secondary hover:text-ink ${collapsed ? 'justify-center' : 'px-4'}`}
         aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
       >
         {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
