@@ -1,13 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { NavLink, Outlet, useLocation, useMatches, useNavigate } from 'react-router'
-import { Bell, ChevronDown, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen, Store, UserRound } from 'lucide-react'
+import { Bell, Boxes, ChartColumn, ChevronDown, ChevronRight, KeyRound, LogOut, Settings, ShoppingBag, Tags, PanelLeftClose, PanelLeftOpen, Store, UserRound } from 'lucide-react'
 import { api, endSession } from '@/shared/api/client'
 import { can, useSession } from '@/shared/auth/session'
 import { useCompany } from '@/shared/lib/format'
 import { modules, navGroups } from './registry'
 import { useBranches, useEnabledModules } from './queries'
 
+
+// Icons for the menu groups in the collapsed icon rail.
+const GROUP_ICONS = { Sales: ShoppingBag, Inventory: Boxes, Catalog: Tags, Reports: ChartColumn, Access: KeyRound, Settings }
 
 export function AppShell() {
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('pos.nav') === 'collapsed')
@@ -69,46 +72,65 @@ function Sidebar({ collapsed, onToggle }) {
         {navGroups.map((g) => {
           const group = items.filter((n) => n.group === g)
           if (!group.length) return null
-          // Single-item groups and the icon rail show their links directly.
-          const foldable = !collapsed && group.length > 1
+          // Single-item groups show their link directly; the others fold, in the icon rail too.
+          const foldable = group.length > 1
           const shown = !foldable || isOpen(g)
+          const GroupIcon = GROUP_ICONS[g] ?? ChevronRight
+          const flagged = !shown && g === activeGroup
           return (
-            <div key={g} className={collapsed ? 'border-t border-border py-1.5 first:border-t-0' : 'mb-1'}>
-              {!collapsed &&
-                (foldable ? (
+            <div key={g} className={collapsed ? 'py-0.5' : 'mb-1'}>
+              {foldable &&
+                (collapsed ? (
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(g)}
+                    aria-expanded={shown}
+                    aria-label={g}
+                    title={g}
+                    className={`relative flex h-8 w-full items-center justify-center transition-colors duration-100 hover:bg-border/60 hover:text-ink ${
+                      flagged ? 'text-accent before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:bg-accent' : shown ? 'text-ink' : 'text-ink-secondary'
+                    }`}
+                  >
+                    <GroupIcon size={18} aria-hidden />
+                  </button>
+                ) : (
                   <button
                     type="button"
                     onClick={() => toggleGroup(g)}
                     aria-expanded={shown}
                     className={`flex h-7 w-full items-center justify-between px-4 text-[11px] font-semibold tracking-[0.04em] uppercase transition-colors duration-100 hover:text-ink ${
-                      !shown && g === activeGroup ? 'text-accent' : 'text-ink-muted'
+                      flagged ? 'text-accent' : 'text-ink-muted'
                     }`}
                   >
                     {g}
                     {shown ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
                   </button>
-                ) : (
-                  <p className="flex h-7 items-center px-4 text-[11px] font-semibold tracking-[0.04em] uppercase text-ink-muted">{g}</p>
                 ))}
-              {shown &&
-                group.map((n) => (
-                  <NavLink
-                    key={n.to}
-                    to={n.to}
-                    title={collapsed ? n.label : undefined}
-                    aria-label={collapsed ? n.label : undefined}
-                    className={({ isActive }) =>
-                      `relative flex h-8 items-center gap-2.5 text-sm transition-colors duration-100 ${collapsed ? 'justify-center' : 'px-4'} ${
-                        isActive
-                          ? 'bg-accent-subtle font-medium text-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent'
-                          : 'text-ink-secondary hover:bg-border/60 hover:text-ink'
-                      }`
-                    }
-                  >
-                    <n.icon size={18} className="shrink-0" aria-hidden />
-                    {!collapsed && <span className="truncate">{n.label}</span>}
-                  </NavLink>
-                ))}
+              {!foldable && !collapsed && (
+                <p className="flex h-7 items-center px-4 text-[11px] font-semibold tracking-[0.04em] uppercase text-ink-muted">{g}</p>
+              )}
+              {shown && (
+                <div className={collapsed && foldable ? 'mx-1.5 my-0.5 overflow-hidden rounded-sm bg-border/50' : undefined}>
+                  {group.map((n) => (
+                    <NavLink
+                      key={n.to}
+                      to={n.to}
+                      title={collapsed ? n.label : undefined}
+                      aria-label={collapsed ? n.label : undefined}
+                      className={({ isActive }) =>
+                        `relative flex h-8 items-center gap-2.5 text-sm transition-colors duration-100 ${collapsed ? 'justify-center' : 'px-4'} ${
+                          isActive
+                            ? 'bg-accent-subtle font-medium text-accent before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-accent'
+                            : 'text-ink-secondary hover:bg-border/60 hover:text-ink'
+                        }`
+                      }
+                    >
+                      <n.icon size={18} className="shrink-0" aria-hidden />
+                      {!collapsed && <span className="truncate">{n.label}</span>}
+                    </NavLink>
+                  ))}
+                </div>
+              )}
             </div>
           )
         })}
