@@ -41,12 +41,12 @@ You don't need to create the database or its collections. The API creates its in
 
 ## 2. Render (API and web app)
 
-The repository has a Render Blueprint, `render.yaml`, at its root. It defines two services:
+The repository has two Render Blueprints at its root. `render.starter.yaml` is for store use and is described here; `render.yaml` is a free trial version (see the end of this section). Both define two services:
 
 - `pos-api` builds `infra/docker/api.Dockerfile`, the Go API.
 - `pos-web` builds `infra/docker/web.Dockerfile`: it compiles the shared pricing engine in `apps/posengine` to WebAssembly, builds the web app, and serves it with Caddy (`infra/caddy/Caddyfile`). Its `API_UPSTREAM` variable is filled in by the Blueprint with `pos-api`'s private address.
 
-1. In Render: **New** → **Blueprint**, connect the repository, and choose the `main` branch. Render reads `render.yaml` and proposes two web services, `pos-api` and `pos-web`.
+1. In Render: **New** → **Blueprint**, connect the repository, choose the `main` branch, and set **Blueprint Path** to `render.starter.yaml`. Render proposes two web services, `pos-api` and `pos-web`.
 2. Check the plans (`pos-api` Starter or above, `pos-web` Free or Starter) and the region (Singapore) of both.
 3. Fill in the variables marked as needing a value:
 
@@ -75,9 +75,9 @@ Render deploys each service again on every push to `main` that changes its files
 
 ### Trial on Render's free plan
 
-The `free` branch has a `render.yaml` with both services on the free plan. Free services can't receive private network traffic, so there `pos-web` reaches the API through its public address:
+`render.yaml`, the Blueprint Render uses by default, puts both services on the free plan, so no payment method is needed. Free services can't receive private network traffic, so there `pos-web` reaches the API through its public address:
 
-1. Create the Blueprint from the `free` branch instead of `main`. Enter any value for `API_UPSTREAM` for now.
+1. Create the Blueprint from `main` and leave **Blueprint Path** empty. Enter any value for `API_UPSTREAM` for now.
 2. Once `pos-api` exists, copy its address from its page (for example `https://pos-api-xxxx.onrender.com`), set it as `API_UPSTREAM` on `pos-web`, and save. `pos-web` redeploys.
 
 Both services sleep after 15 idle minutes. The event worker and the register checks pause until the next request, which then takes a minute or two. Fine for a demo, not for a store.
