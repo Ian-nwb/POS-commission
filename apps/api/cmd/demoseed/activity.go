@@ -40,8 +40,28 @@ type branchFeed struct {
 	rates             map[string]int64
 	stock             map[string]int64
 	cash, gcash, card string
+	account           string // the charge-to-account method
+	customers         []fCustomer
 	users             map[string]string // username -> id
 }
+
+type fCustomer struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	TaxID       string `json:"tax_id"`
+	Address     string `json:"address"`
+	CreditLimit int64  `json:"credit_limit"`
+}
+
+type saleCustomer struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	TaxID   string `json:"tax_id"`
+	Address string `json:"address"`
+}
+
+// owed tracks what the history has charged to each account, so charges stay within the limits.
+var owed = map[string]int64{}
 
 func (c client) feed() branchFeed {
 	f := branchFeed{rates: map[string]int64{}, stock: map[string]int64{}, users: map[string]string{}}
@@ -62,7 +82,8 @@ func (c client) feed() branchFeed {
 					ID, Name, Kind string
 					Active         bool
 				} `json:"payment_methods"`
-				Users []struct{ ID, Username string }
+				Users     []struct{ ID, Username string }
+				Customers []fCustomer
 			}
 			Products []fProduct
 			Promos   []struct {
@@ -89,12 +110,15 @@ func (c client) feed() branchFeed {
 			case !m.Active:
 			case m.Kind == "cash":
 				f.cash = m.ID
+			case m.Kind == "account":
+				f.account = m.ID
 			case m.Name == "GCash":
 				f.gcash = m.ID
 			case m.Name == "Card":
 				f.card = m.ID
 			}
 		}
+		f.customers = page.Setup.Customers
 		for _, u := range page.Setup.Users {
 			f.users[u.Username] = u.ID
 		}
@@ -162,8 +186,9 @@ type sale struct {
 		Rounding int64 `json:"rounding"`
 		Total    int64 `json:"total"`
 	} `json:"totals"`
-	Payments []payment `json:"payments"`
-	Change   int64     `json:"change"`
+	Payments []payment     `json:"payments"`
+	Change   int64         `json:"change"`
+	Customer *saleCustomer `json:"customer,omitempty"`
 }
 
 // popularity weights by SKU; unlisted products get 3.
@@ -230,7 +255,17 @@ func ringSale(f branchFeed, at time.Time) sale {
 	}
 	s.At = at
 	s.Totals.Subtotal, s.Totals.Exempted, s.Totals.Discount, s.Totals.Tax, s.Totals.Rounding, s.Totals.Total = r.Subtotal, r.Exempted, r.Discount, r.Tax, r.Rounding, r.Total
+	var charge *fCustomer
+	if len(f.customers) > 0 && f.account != "" && mrand.IntN(100) < 4 {
+		if c := f.customers[mrand.IntN(len(f.customers))]; owed[c.ID]+r.Total <= c.CreditLimit {
+			charge = &c
+		}
+	}
 	switch x := mrand.IntN(100); {
+	case charge != nil:
+		owed[charge.ID] += r.Total
+		s.Payments = []payment{{MethodID: f.account, Amount: r.Total}}
+		s.Customer = &saleCustomer{charge.ID, charge.Name, charge.TaxID, charge.Address}
 	case x < 22 && f.gcash != "":
 		s.Payments = []payment{{f.gcash, r.Total, fmt.Sprintf("%013d", mrand.Int64N(1e13))}}
 	case x < 34 && f.card != "" && r.Total >= 100000:
@@ -311,14 +346,20 @@ func shift(f, before branchFeed, cutoff time.Time, prefix string, seq *int, cash
 			if defective {
 				reason = "Defective item"
 			}
+			back := payment{MethodID: f.cash, Amount: refund}
+			if s.Customer != nil { // a charged sale is credited back to the account
+				back.MethodID = f.account
+				owed[s.Customer.ID] -= refund
+			} else {
+				cash -= refund
+			}
 			recs = append(recs, record{uuid(), "return", map[string]any{"number": fmt.Sprintf("%s-RT%04d", prefix, *seq), "shift_id": shiftID, "sale_id": id,
 				"cashier_id": cashier, "approved_by": manager, "reason": reason, "at": at.Add(time.Duration(30+mrand.IntN(30)) * time.Minute),
 				"lines": []map[string]any{{"line": 0, "qty": qty, "refund": refund, "restock": !defective}}, "refund_total": refund,
-				"refunds": []payment{{MethodID: f.cash, Amount: refund}}}})
+				"refunds": []payment{back}}})
 			if !defective {
 				sold[l.ProductID] -= qty
 			}
-			cash -= refund
 		}
 	}
 	closeRec := map[string]any{"shift_id": shiftID, "closed_at": close, "closed_by": cashier, "counted_cash": cash, "records": len(recs) - 1}
@@ -601,5 +642,14 @@ func runActivity(owner client, days int) {
 		})
 	}
 	wg.Wait()
-	fmt.Printf("Sample history added: %d days on 4 registers, %v.\n", days, total)
+
+	// Each account paid about half of what it owes, at the Quezon City counter.
+	n := 0
+	for _, c := range feeds["QC"].customers {
+		if half := owed[c.ID] / 2 / 10000 * 10000; half > 0 {
+			n++
+			qc.create("/customers/"+c.ID+"/payments", map[string]any{"amount": half, "method_id": feeds["QC"].cash, "reference": fmt.Sprintf("OR-%04d", 2100+n), "note": "Partial payment"})
+		}
+	}
+	fmt.Printf("Sample history added: %d days on 4 registers, %v, %d account payments.\n", days, total, n)
 }

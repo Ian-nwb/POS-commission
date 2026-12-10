@@ -154,6 +154,7 @@ func main() {
 	owner.create("/org/tax-rates", map[string]any{"name": "VAT 12%", "rate_bp": 1200, "is_default": true, "active": true})
 	owner.create("/org/payment-methods", map[string]any{"name": "GCash", "requires_reference": true, "sort_order": 1, "active": true})
 	owner.create("/org/payment-methods", map[string]any{"name": "Card", "requires_reference": true, "sort_order": 2, "active": true})
+	owner.create("/org/payment-methods", map[string]any{"name": "Charge account", "kind": "account", "sort_order": 3, "active": true})
 
 	// Branches and registers.
 	tz, _ := company["timezone"].(string)
@@ -239,7 +240,35 @@ func main() {
 		}
 	}
 
-	fmt.Printf("Sample data added: 2 branches (QC, MKT) with 2 registers each, %d products, %d suppliers.\n", len(catalog), len(suppliers))
+	// Contractor accounts that registers can charge, an order part received, a draft order and a return.
+	accounts := []map[string]any{
+		{"name": "Reyes Construction", "phone": "0917 555 0311", "tax_id": "214-552-781-000", "address": "22 Kalayaan Avenue, Quezon City", "credit_limit": 50000000, "note": "Pays every 15th and 30th", "active": true},
+		{"name": "Santos Builders Corp.", "phone": "0918 555 0276", "tax_id": "305-118-642-000", "address": "8 Pasong Tamo, Makati City", "credit_limit": 20000000, "active": true},
+		{"name": "Dela Cruz Electrical Services", "phone": "0919 555 0458", "address": "14 Sampaguita Street, Quezon City", "credit_limit": 8000000, "active": true},
+	}
+	for _, a := range accounts {
+		owner.create("/customers", a)
+	}
+	first := func(cat string, n int) (lines []map[string]any) {
+		for i, it := range catalog {
+			if it.cat == cat && len(lines) < n {
+				lines = append(lines, map[string]any{"product_id": products[i], "qty": int64(it.qty) * 1000, "unit_cost": it.cost})
+			}
+		}
+		return lines
+	}
+	qc, mkt := client{auth: owner.auth, branch: ids["QC"]}, client{auth: owner.auth, branch: ids["MKT"]}
+	order := first("Hand tools", 2)
+	po := qc.create("/inventory/purchase-orders", map[string]any{"supplier_id": suppliers[0], "note": "Monthly hand tools order", "lines": order})
+	must(qc.do("POST", "/inventory/purchase-orders/"+po+"/order", nil, nil))
+	qc.create("/inventory/stock-ins", map[string]any{"supplier_id": suppliers[0], "purchase_order_id": po, "reference": "DR-QC-050", "note": "First delivery", "lines": order[:1]})
+	mkt.create("/inventory/purchase-orders", map[string]any{"supplier_id": suppliers[2], "note": "Paint for the rainy season", "lines": first("Paint", 3)})
+	back := first("Electrical", 1)
+	back[0]["qty"] = int64(2000)
+	delete(back[0], "unit_cost")
+	qc.create("/inventory/supplier-returns", map[string]any{"supplier_id": suppliers[1], "reference": "RMA-0412", "note": "Defective on arrival", "lines": back})
+
+	fmt.Printf("Sample data added: 2 branches (QC, MKT) with 2 registers each, %d products, %d suppliers, %d customer accounts.\n", len(catalog), len(suppliers), len(accounts))
 	fmt.Printf("Staff password for every user below: %s\n", pass)
 	for _, u := range users {
 		line := fmt.Sprintf("  %-12s %-17s %-15s", u.username, u.name, u.role)
