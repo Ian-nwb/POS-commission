@@ -1,4 +1,5 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
+import { Eye, EyeOff } from 'lucide-react'
 
 const control =
   'w-full h-8 rounded-sm border border-border-strong bg-surface px-2.5 text-sm text-ink placeholder:text-ink-muted ' +
@@ -25,11 +26,35 @@ export function Field({ label, hint, error, optional, children, className = '' }
   )
 }
 
-export function Input({ label, hint, error, optional, className, ...rest }) {
+export function Input({ label, hint, error, optional, className, type, ...rest }) {
+  const [shown, setShown] = useState(false)
+  const secret = type === 'password'
   return (
     <Field label={label} hint={hint} error={error} optional={optional} className={className}>
-      {(id, invalid) => <input id={id} aria-invalid={invalid} className={control} {...rest} />}
+      {(id, invalid) => {
+        const input = <input id={id} aria-invalid={invalid} className={secret ? `${control} pr-9` : control} type={secret && shown ? 'text' : type} {...rest} />
+        return secret ? <Reveal shown={shown} onToggle={() => setShown(!shown)} label={label}>{input}</Reveal> : input
+      }}
     </Field>
+  )
+}
+
+// Reveal puts a show/hide button inside a password input so people can check what they typed.
+export function Reveal({ shown, onToggle, label, children }) {
+  const Icon = shown ? EyeOff : Eye
+  return (
+    <div className="relative">
+      {children}
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-label={`${shown ? 'Hide' : 'Show'} ${(label ?? 'password').toLowerCase()}`}
+        title={shown ? 'Hide' : 'Show'}
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-sm text-ink-muted transition-colors duration-100 hover:text-ink focus-visible:outline-offset-[-2px]"
+      >
+        <Icon size={16} aria-hidden="true" />
+      </button>
+    </div>
   )
 }
 

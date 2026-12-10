@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { Delete } from 'lucide-react'
 import { formatMoney } from '@/shared/lib/format'
+import { Reveal } from '@/shared/ui/form'
 
 export function Kbd({ children }) {
   return <kbd className="ml-2 rounded-sm border border-border-strong bg-surface-muted px-1 font-sans text-[11px] font-medium text-ink-secondary">{children}</kbd>
@@ -29,17 +30,23 @@ export function PosButton({ variant = 'secondary', tall, icon: Icon, kbd, classN
   )
 }
 
-export function PosInput({ label, hint, error, className = '', id, ...rest }) {
+export function PosInput({ label, hint, error, className = '', id, type, ...rest }) {
   const inputId = id ?? `pos-${label?.replace(/\W+/g, '-').toLowerCase()}`
+  const [shown, setShown] = useState(false)
+  const secret = type === 'password'
+  const input = (
+    <input
+      id={inputId}
+      aria-invalid={!!error}
+      type={secret && shown ? 'text' : type}
+      className={`h-10 rounded-sm border border-border-strong bg-surface px-3 text-base placeholder:text-ink-muted aria-[invalid=true]:border-danger ${secret ? 'w-full pr-10' : ''}`}
+      {...rest}
+    />
+  )
   return (
     <div className={`flex flex-col gap-1.5 ${className}`}>
       {label && <label htmlFor={inputId} className="text-[13px] font-medium text-ink-secondary">{label}</label>}
-      <input
-        id={inputId}
-        aria-invalid={!!error}
-        className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-base placeholder:text-ink-muted aria-[invalid=true]:border-danger"
-        {...rest}
-      />
+      {secret ? <Reveal shown={shown} onToggle={() => setShown(!shown)} label={label}>{input}</Reveal> : input}
       {error ? <p className="text-xs text-danger">{error}</p> : hint && <p className="text-xs text-ink-muted">{hint}</p>}
     </div>
   )

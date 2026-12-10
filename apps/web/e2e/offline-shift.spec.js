@@ -127,7 +127,7 @@ test('a shift survives losing the network and a browser restart', async () => {
 
   // Set up this browser as the test register.
   await page.getByLabel('Username').fill('owner')
-  await page.getByLabel('Password').fill(OWNER_PASSWORD)
+  await page.getByLabel('Password', { exact: true }).fill(OWNER_PASSWORD)
   await page.getByRole('button', { name: 'Sign in' }).click()
   await page.getByLabel('Branch').selectOption(f.branch.id)
   await page.getByLabel('Register').selectOption(f.register.id)
