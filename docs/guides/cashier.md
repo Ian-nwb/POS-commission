@@ -41,6 +41,8 @@ Some actions ask for a manager. A manager with the right permission enters their
 3. To split a payment, add another method for the remaining amount.
 4. **Complete sale** prints the receipt and shows the change. **Print again** reprints it. **New sale** starts the next order.
 
+**Charging to a customer account**: choose the charge-to-account method, then the **Customer account**. The register shows what they owe and their limit, and refuses a charge above their remaining credit. The receipt prints their name and a signature line; have them sign it and keep the copy for the office.
+
 ## Hold and recall
 
 - **F4** puts the current order aside, for example while a customer fetches something. Serve the next customer.
@@ -53,6 +55,8 @@ Menu (F10) → **Sales and returns**, then find the sale by its receipt number.
 - **Return items**: enter the quantity returned on each line. Tick whether the item goes back in stock, enter the reason, and refund the customer. A manager approves it.
 
 You can only return sales made on this register. For a receipt from another register or branch, call the branch manager.
+
+A return from a sale charged to an account goes back to that account (**Refund … to account**); no cash leaves the drawer, and exchanges aren't offered.
 
 ## Cash during the shift
 

@@ -6,7 +6,8 @@ The Owner role can do everything in every branch. Do the first setup in this ord
 
 - **Settings → Company**: the legal name, tax ID and address printed on receipts, the currency, and the default timezone.
 - **Settings → Tax rates**: the rates you use; mark the default for new products.
-- **Settings → Payment methods**: cash, cards, e-wallets, bank transfer. The POS only records the method and an optional reference; it doesn't process card payments.
+- **Settings → Payment methods**: cash, cards, e-wallets, bank transfer. The POS only records the method and an optional reference; it doesn't process card payments. Add one with the type **Charge to account** to sell on credit.
+- **Sales → Customer accounts**: customers allowed to buy on credit, each with a credit limit (0 means they can't be charged).
 - **Settings → Discount types**: the discounts cashiers may apply, whether each needs a manager's approval, and whether it removes tax.
 - **Settings → Sales**: receipt and register options. Registers pick up changes at their next sync.
 

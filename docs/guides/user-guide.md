@@ -27,9 +27,9 @@ Things you see on every back-office page:
 | Role | In short |
 |---|---|
 | Owner | Everything, in every branch |
-| Branch Manager | Runs their branches: selling, approvals, shifts, sync, stock, registers, staff and reports. Can't change products, prices or company settings |
+| Branch Manager | Runs their branches: selling, approvals, shifts, sync, stock, customer accounts, registers, staff and reports. Can't change products, prices or company settings |
 | Cashier | The register only |
-| Inventory Clerk | Receiving, adjustments, counts, transfers, suppliers and inventory reports. Can't post counts or approve adjustments |
+| Inventory Clerk | Purchase orders, receiving, supplier returns, adjustments, counts, transfers, suppliers and inventory reports. Can't post counts or approve adjustments |
 | Viewer | Read-only: sales, stock, reports and exports |
 
 The Owner can change any role or create new ones under **Access → Roles**.
@@ -52,6 +52,7 @@ The Owner can change any role or create new ones under **Access → Roles**.
 | Take payment | **F12**, choose the method, enter the amount received | Cashier, Manager |
 | Split a payment | Add a second method for the rest | Cashier, Manager |
 | Record a card, GCash or transfer payment | Choose the method and enter the reference. The POS records it; it doesn't charge the card | Cashier, Manager |
+| Charge a sale to a customer account | **F12** → the charge-to-account method → choose the customer. Refused above their remaining credit. The customer signs the receipt | Cashier, Manager |
 | Reprint a receipt | **Print again** after the sale | Cashier, Manager |
 | Park an order and serve the next customer | **F4** to hold, **F6** to recall | Cashier, Manager |
 | Cancel the current order | **Esc** | Cashier, Manager |
@@ -65,7 +66,7 @@ The Owner can change any role or create new ones under **Access → Roles**.
 | Approve on a cashier's register | Enter your PIN when the register asks. Works offline | Manager |
 | Keep selling with no internet | Keep going. A red bar shows what's waiting to sync. Don't clear browser data or close the window until it turns green | Cashier, Manager |
 
-Returns at the register only work for sales made on that register. For other receipts, call the branch manager.
+Returns at the register only work for sales made on that register. For other receipts, call the branch manager. Returns of a sale charged to an account are credited back to the account, not paid in cash.
 
 ### Daily checks and sales
 
@@ -78,6 +79,9 @@ Returns at the register only work for sales made on that register. For other rec
 | See every manager approval | **Sales → Approvals log** | Owner, Manager, Viewer |
 | Fix records the server couldn't fully match (price differences, unknown products, over-returns, cash counts) | **Sales → Sync exceptions** → review → resolve with a note | Owner, Manager |
 | Check each register's last sync and unsynced records | **Sales → Register status** | Owner, Manager |
+| Add a customer who buys on credit, set their credit limit | **Sales → Customer accounts** → New customer | Owner, Manager |
+| See who owes money, and a customer's statement | **Sales → Customer accounts** (filter: With a balance) → open the customer | Owner, Manager, Viewer |
+| Record a payment from a customer, download their statement | Open the customer → **Record payment**, **Statement PDF** | Owner, Manager |
 
 ### Products and prices
 
@@ -99,7 +103,9 @@ Returns at the register only work for sales made on that register. For other rec
 | See what's on hand, low or negative | **Inventory → Stock** | Owner, Manager, Clerk, Viewer |
 | See every movement of a product, its costs, and stock at other branches | Click the product on the Stock page | Owner, Manager, Clerk |
 | Load a new branch's opening stock | **Inventory → Stock** → Import opening stock | Owner, Manager |
-| Receive a delivery | **Inventory → Stock in** → new | Owner, Manager, Clerk |
+| Order from a supplier | **Inventory → Purchase orders** → new → **Mark as ordered** | Owner, Manager, Clerk |
+| Receive a delivery | **Inventory → Stock in** → new, or open the purchase order → **Receive delivery** | Owner, Manager, Clerk |
+| Send damaged or wrong goods back to a supplier | **Inventory → Supplier returns** → new | Owner, Manager, Clerk |
 | Write off damaged, expired or lost stock, or add found stock | **Inventory → Adjustments** → new | Owner, Manager, Clerk |
 | Approve an adjustment above the limit | Open the adjustment → Approve or Reject | Owner, Manager |
 | Send stock to another branch | **Inventory → Transfers** → new → **Dispatch** | Owner, Manager, Clerk |
@@ -142,7 +148,7 @@ A manager can't give anyone a permission they don't have themselves, and can't c
 |---|---|---|
 | Company name, tax ID, address, currency, timezone, receipt details | **Settings → Company** | Owner |
 | Tax rates and the default rate | **Settings → Tax rates** | Owner |
-| Payment methods and whether they need a reference | **Settings → Payment methods** | Owner |
+| Payment methods and whether they need a reference; a **Charge to account** method for selling on credit | **Settings → Payment methods** | Owner |
 | Discounts cashiers may give, which need a manager, which remove tax | **Settings → Discount types** | Owner |
 | Approval limits and register options | **Settings → Sales** | Owner |
 
@@ -201,5 +207,7 @@ Sales and profit reports need the reports permission; cash reports need sales ac
 | A sync exception appears | Review it with the cashier and resolve it with a note. The sale is never lost |
 | The drawer doesn't match at closing | Recount first; if still different, a manager signs it off. It shows in Cash over/short |
 | A transfer arrived short | Receive it with the quantities that arrived; it shows in Transfer discrepancies |
+| A delivery arrived short against an order | Receive what arrived; the order stays Partly received until the rest comes, or cancel it |
+| A customer's charge is refused at the register | They're near their credit limit. They pay another way, or the office records their payment or raises the limit |
 | Planning orders | Reorder list, Fast movers and Slow-moving stock, then Supplier last cost |
 | Checking a cashier | Voids, returns, discounts and overrides by cashier, Cash over/short, Approvals log |

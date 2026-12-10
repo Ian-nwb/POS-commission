@@ -34,6 +34,10 @@ Cashiers call you for voids, returns, discounts, price overrides and cash over/s
 
 **Access → Users**: add people, give them a role, choose the branches they work in, and set cashier PINs. Changes reach the registers at their next sync.
 
+## Customer accounts
+
+**Sales → Customer accounts** shows each customer's limit and balance; filter **With a balance** to see who owes. Open a customer for their statement. When they pay, **Record payment** with the amount, method and check or slip number; it's recorded in the branch chosen at the top. **Statement PDF** gives them a copy. A balance over the limit is marked **Over limit**, which can happen when registers charge while offline.
+
 ## Stock
 
 Branch managers can do everything the inventory clerk does (see the [inventory clerk guide](inventory-clerk.md)). You also approve adjustments above the approval limit and post stock counts.

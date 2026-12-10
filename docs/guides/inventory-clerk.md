@@ -17,6 +17,17 @@ Registers never refuse a sale because the system shows no stock. If stock goes b
 
 Check the goods against the invoice before you save. A saved stock in can't be edited; correct mistakes with an adjustment.
 
+## Purchase orders
+
+1. **Inventory → Purchase orders** → new purchase order. Choose the supplier and add products, quantities and expected costs. **Save draft**; a draft can still be edited.
+2. **Mark as ordered** when it's sent. **Download PDF** gives a copy for the supplier.
+3. When goods arrive, open the order → **Receive delivery**. The stock in is filled with what's still to come; change it to what actually arrived and save.
+4. A part delivery leaves the order **Partly received** until the rest arrives. **Cancel order** closes an order the supplier can't fill.
+
+## Returns to suppliers
+
+**Inventory → Supplier returns** → new. Choose the supplier, enter their return or credit memo number and the reason, add the products and save. Stock leaves the branch at once at average cost. You can only return what's on hand.
+
 ## Adjustments
 
 For stock that's damaged, expired, lost or stolen, found, used in the store, or needs a correction.
