@@ -17,6 +17,26 @@ type StockIn struct {
 	Reference  string        `json:"reference" validate:"max=80"`
 	Note       string        `json:"note" validate:"max=500"`
 	Lines      []StockInLine `json:"lines" validate:"required,min=1,max=500,dive"`
+	// Receiving against a purchase order: the supplier comes from the order.
+	PurchaseOrderID string `json:"purchase_order_id" validate:"omitempty,mongodb"`
+}
+
+type PurchaseOrder struct {
+	SupplierID string        `json:"supplier_id" validate:"required,mongodb"`
+	Note       string        `json:"note" validate:"max=500"`
+	Lines      []StockInLine `json:"lines" validate:"required,min=1,max=500,dive"`
+}
+
+type SupplierReturn struct {
+	SupplierID string               `json:"supplier_id" validate:"required,mongodb"`
+	Reference  string               `json:"reference" validate:"max=80"`
+	Note       string               `json:"note" validate:"max=500"`
+	Lines      []SupplierReturnLine `json:"lines" validate:"required,min=1,max=500,dive"`
+}
+
+type SupplierReturnLine struct {
+	ProductID string `json:"product_id" validate:"required,mongodb"`
+	Qty       int64  `json:"qty" validate:"min=1,max=1000000000000"`
 }
 
 type StockInLine struct {

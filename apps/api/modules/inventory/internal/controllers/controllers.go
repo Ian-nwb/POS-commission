@@ -215,6 +215,99 @@ func (h *Controller) StockInPDF(c fiber.Ctx) error {
 	return pdf(c, "stock-in", t, err)
 }
 
+// ---- Purchase orders ----
+
+func (h *Controller) PurchaseOrders(c fiber.Ctx) error {
+	v, err := h.svc.PurchaseOrders(c.Context(), httpx.Page(c), c.Query("status"))
+	return ok(c, v, err)
+}
+
+func (h *Controller) PurchaseOrder(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	v, err := h.svc.PurchaseOrder(c.Context(), id)
+	return ok(c, v, err)
+}
+
+func (h *Controller) CreatePurchaseOrder(c fiber.Ctx) error {
+	var in dto.PurchaseOrder
+	if err := httpx.Bind(c, &in); err != nil {
+		return err
+	}
+	v, err := h.svc.CreatePurchaseOrder(c.Context(), in)
+	return created(c, v, err)
+}
+
+func (h *Controller) UpdatePurchaseOrder(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	var in dto.PurchaseOrder
+	if err := httpx.Bind(c, &in); err != nil {
+		return err
+	}
+	v, err := h.svc.UpdatePurchaseOrder(c.Context(), id, in)
+	return ok(c, v, err)
+}
+
+// PurchaseOrderStatus returns a handler that moves an order to status (ordered or cancelled).
+func (h *Controller) PurchaseOrderStatus(status string) fiber.Handler {
+	return func(c fiber.Ctx) error {
+		id, err := idParam(c)
+		if err != nil {
+			return err
+		}
+		v, err := h.svc.SetPurchaseOrderStatus(c.Context(), id, status)
+		return ok(c, v, err)
+	}
+}
+
+func (h *Controller) PurchaseOrderPDF(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	t, err := h.svc.PurchaseOrderTable(c.Context(), id)
+	return pdf(c, "purchase-order", t, err)
+}
+
+// ---- Supplier returns ----
+
+func (h *Controller) SupplierReturns(c fiber.Ctx) error {
+	v, err := h.svc.SupplierReturns(c.Context(), httpx.Page(c))
+	return ok(c, v, err)
+}
+
+func (h *Controller) SupplierReturn(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	v, err := h.svc.SupplierReturn(c.Context(), id)
+	return ok(c, v, err)
+}
+
+func (h *Controller) CreateSupplierReturn(c fiber.Ctx) error {
+	var in dto.SupplierReturn
+	if err := httpx.Bind(c, &in); err != nil {
+		return err
+	}
+	v, err := h.svc.CreateSupplierReturn(c.Context(), in)
+	return created(c, v, err)
+}
+
+func (h *Controller) SupplierReturnPDF(c fiber.Ctx) error {
+	id, err := idParam(c)
+	if err != nil {
+		return err
+	}
+	t, err := h.svc.SupplierReturnTable(c.Context(), id)
+	return pdf(c, "supplier-return", t, err)
+}
+
 // ---- Adjustments ----
 
 func (h *Controller) Adjustments(c fiber.Ctx) error {

@@ -46,16 +46,12 @@ func (s *Service) CreateStockIn(ctx context.Context, in dto.StockIn) (models.Sto
 	uid, uname := who(ctx)
 	si := models.StockIn{ID: bson.NewObjectID(), BranchID: branch, Reference: strings.TrimSpace(in.Reference), Note: in.Note,
 		CreatedByID: uid, CreatedBy: uname, CreatedAt: now()}
-	if in.SupplierID != "" {
-		sid, _ := bson.ObjectIDFromHex(in.SupplierID)
-		sup, err := s.repo.Suppliers.ByID(ctx, sid)
-		if database.IsNotFound(err) || err == nil && !sup.Active {
-			return si, apperror.Field("supplier_id", "Choose an active supplier.")
-		}
+	if in.SupplierID != "" && in.PurchaseOrderID == "" {
+		sup, err := s.activeSupplier(ctx, in.SupplierID)
 		if err != nil {
 			return si, err
 		}
-		si.SupplierID, si.SupplierName = &sid, sup.Name
+		si.SupplierID, si.SupplierName = &sup.ID, sup.Name
 	}
 	moves := make([]move, len(in.Lines))
 	for i, l := range in.Lines {
@@ -70,6 +66,11 @@ func (s *Service) CreateStockIn(ctx context.Context, in dto.StockIn) (models.Sto
 			return err
 		}
 		si.Number = no
+		if in.PurchaseOrderID != "" {
+			if err := s.receiveOrder(ctx, &si, in.PurchaseOrderID); err != nil {
+				return err
+			}
+		}
 		if _, err := s.post(ctx, branch, ref{Type: models.MoveStockIn, ID: si.ID.Hex(), No: no, Note: si.SupplierName}, moves); err != nil {
 			return err
 		}
@@ -97,6 +98,9 @@ func (s *Service) StockInTable(ctx context.Context, id bson.ObjectID) (export.Ta
 		supplier = "None"
 	}
 	t.Filters = []string{"Supplier: " + supplier, "Reference: " + dash(si.Reference), "Received: " + t.Time(si.CreatedAt) + " by " + si.CreatedBy}
+	if si.PurchaseOrderNo != "" {
+		t.Filters = append(t.Filters, "Purchase order: "+si.PurchaseOrderNo)
+	}
 	if si.Note != "" {
 		t.Filters = append(t.Filters, "Note: "+si.Note)
 	}

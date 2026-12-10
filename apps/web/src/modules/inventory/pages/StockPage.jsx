@@ -106,7 +106,7 @@ export default function StockPage() {
   )
 }
 
-const moveLabel = { opening: 'Opening stock', stock_in: 'Stock in', adjustment: 'Adjustment', count: 'Stock count', sale: 'Sale', void: 'Void', return: 'Return', transfer_out: 'Transfer out', transfer_in: 'Transfer in' }
+const moveLabel = { opening: 'Opening stock', stock_in: 'Stock in', adjustment: 'Adjustment', count: 'Stock count', sale: 'Sale', void: 'Void', return: 'Return', transfer_out: 'Transfer out', transfer_in: 'Transfer in', supplier_return: 'Supplier return' }
 
 function StockDrawer({ productId, onClose }) {
   const canSettings = useCan(PERM.settings)

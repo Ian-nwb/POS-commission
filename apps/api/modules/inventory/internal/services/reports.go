@@ -430,10 +430,10 @@ func (s *Service) movementsReport(ctx context.Context, q report.Query) (export.T
 			net += v
 		}
 		p := products[id]
-		t.Rows = append(t.Rows, []string{p.SKU, p.Name, qty(m[models.MoveStockIn] + m[models.MoveOpening]), qty(m[models.MoveTransferIn]),
+		t.Rows = append(t.Rows, []string{p.SKU, p.Name, qty(m[models.MoveStockIn] + m[models.MoveOpening] + m[models.MoveSupplierReturn]), qty(m[models.MoveTransferIn]),
 			qty(sold(m)), qty(-m[models.MoveTransferOut]), qty(m[models.MoveAdjustment]), qty(m[models.MoveCount]), qty(net)})
 	}
-	t.Notes = []string{"Received includes opening stock. Sold is net of voids and returns. Adjusted and counted are signed."}
+	t.Notes = []string{"Received includes opening stock, less returns to suppliers. Sold is net of voids and returns. Adjusted and counted are signed."}
 	return t, nil
 }
 

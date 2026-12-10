@@ -12,28 +12,32 @@ import (
 )
 
 type Repositories struct {
-	Stock       database.Repo[models.Stock]
-	Ledger      database.Repo[models.Movement]
-	Suppliers   database.Repo[models.Supplier]
-	StockIns    database.Repo[models.StockIn]
-	Adjustments database.Repo[models.Adjustment]
-	Counts      database.Repo[models.Count]
-	Transfers   database.Repo[models.Transfer]
-	Settings    database.Repo[models.Settings]
-	Counters    *mongo.Collection
+	Stock           database.Repo[models.Stock]
+	Ledger          database.Repo[models.Movement]
+	Suppliers       database.Repo[models.Supplier]
+	StockIns        database.Repo[models.StockIn]
+	Adjustments     database.Repo[models.Adjustment]
+	Counts          database.Repo[models.Count]
+	Transfers       database.Repo[models.Transfer]
+	PurchaseOrders  database.Repo[models.PurchaseOrder]
+	SupplierReturns database.Repo[models.SupplierReturn]
+	Settings        database.Repo[models.Settings]
+	Counters        *mongo.Collection
 }
 
 func New(db *database.DB) *Repositories {
 	return &Repositories{
-		Stock:       database.NewRepo[models.Stock](db, models.StockCollection),
-		Ledger:      database.NewRepo[models.Movement](db, models.LedgerCollection),
-		Suppliers:   database.NewRepo[models.Supplier](db, models.SupplierCollection),
-		StockIns:    database.NewRepo[models.StockIn](db, models.StockInCollection),
-		Adjustments: database.NewRepo[models.Adjustment](db, models.AdjustmentCollection),
-		Counts:      database.NewRepo[models.Count](db, models.CountCollection),
-		Transfers:   database.NewRepo[models.Transfer](db, models.TransferCollection),
-		Settings:    database.NewRepo[models.Settings](db, models.SettingsCollection),
-		Counters:    db.Collection(models.CounterCollection),
+		Stock:           database.NewRepo[models.Stock](db, models.StockCollection),
+		Ledger:          database.NewRepo[models.Movement](db, models.LedgerCollection),
+		Suppliers:       database.NewRepo[models.Supplier](db, models.SupplierCollection),
+		StockIns:        database.NewRepo[models.StockIn](db, models.StockInCollection),
+		Adjustments:     database.NewRepo[models.Adjustment](db, models.AdjustmentCollection),
+		Counts:          database.NewRepo[models.Count](db, models.CountCollection),
+		Transfers:       database.NewRepo[models.Transfer](db, models.TransferCollection),
+		PurchaseOrders:  database.NewRepo[models.PurchaseOrder](db, models.PurchaseOrderCollection),
+		SupplierReturns: database.NewRepo[models.SupplierReturn](db, models.SupplierReturnCollection),
+		Settings:        database.NewRepo[models.Settings](db, models.SettingsCollection),
+		Counters:        db.Collection(models.CounterCollection),
 	}
 }
 
@@ -59,6 +63,14 @@ func (r *Repositories) Indexes(ctx context.Context) error {
 			database.Index(bson.D{{Key: "branch_id", Value: 1}, {Key: "lines.product_id", Value: 1}, {Key: "created_at", Value: -1}}, false),
 		},
 		r.Adjustments.C: {
+			database.Index(bson.D{{Key: "branch_id", Value: 1}, {Key: "number", Value: 1}}, true),
+			database.Index(byBranchDate, false),
+		},
+		r.PurchaseOrders.C: {
+			database.Index(bson.D{{Key: "branch_id", Value: 1}, {Key: "number", Value: 1}}, true),
+			database.Index(byBranchDate, false),
+		},
+		r.SupplierReturns.C: {
 			database.Index(bson.D{{Key: "branch_id", Value: 1}, {Key: "number", Value: 1}}, true),
 			database.Index(byBranchDate, false),
 		},

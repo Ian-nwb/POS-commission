@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { FileDown, Plus } from 'lucide-react'
 import { api, download } from '@/shared/api/client'
 import { useCan, useSession } from '@/shared/auth/session'
-import { formatDateTime, formatMoney, parseMoney, parseQty, useCompany } from '@/shared/lib/format'
+import { formatDateTime, formatMoney, moneyInput, parseMoney, parseQty, qtyInput, useCompany } from '@/shared/lib/format'
 import { useDebounced } from '@/shared/lib/forms'
 import { Button } from '@/shared/ui/Button'
 import { DataTable, nextSort, sortParam } from '@/shared/ui/DataTable'
@@ -71,12 +71,27 @@ export default function StockInsPage() {
 let seq = 0
 
 export function NewStockInPage() {
+  const [params] = useSearchParams()
+  const po = params.get('po')
+  const order = useBranchQuery(['purchase-order', po], `/inventory/purchase-orders/${po}`, undefined, { enabled: !!po })
+  if (!po) return <StockInForm />
+  if (order.error) return <ErrorNote error={order.error} />
+  if (!order.data) return null
+  return <StockInForm order={order.data} />
+}
+
+// StockInForm records a delivery; with an order, it starts from what is still to come on it.
+function StockInForm({ order }) {
   const navigate = useNavigate()
   const branchId = useSession((s) => s.branchId)
   const qc = useQueryClient()
   const { data: suppliers } = useSuppliers()
-  const [head, setHead] = useState({ supplier_id: '', reference: '', note: '' })
-  const [lines, setLines] = useState([])
+  const [head, setHead] = useState({ supplier_id: order?.supplier_id ?? '', reference: '', note: '' })
+  const [lines, setLines] = useState(() =>
+    (order?.lines ?? [])
+      .filter((l) => l.received < l.qty)
+      .map((l) => ({ key: ++seq, product: { id: l.product_id, sku: l.sku, name: l.name, unit: l.unit }, qty: qtyInput(l.qty - l.received), cost: moneyInput(l.unit_cost) })),
+  )
   const [touched, setTouched] = useState(false)
 
   const add = (p) => {
@@ -92,7 +107,7 @@ export function NewStockInPage() {
     mutationFn: () =>
       api('/inventory/stock-ins', {
         method: 'POST',
-        body: { ...head, lines: lines.map((l, i) => ({ product_id: l.product.id, qty: parsed[i].qty, unit_cost: parsed[i].cost })) },
+        body: { ...head, purchase_order_id: order?.id ?? '', lines: lines.map((l, i) => ({ product_id: l.product.id, qty: parsed[i].qty, unit_cost: parsed[i].cost })) },
       }),
     onSuccess: (s) => {
       qc.invalidateQueries({ queryKey: ['inventory', branchId] })
@@ -107,11 +122,19 @@ export function NewStockInPage() {
 
   return (
     <>
-      <PageHeader description="Record a delivery. Stock and average cost update when you save." />
+      <PageHeader
+        description={
+          order
+            ? `Receiving against purchase order ${order.number} from ${order.supplier_name}. Change the quantities to what actually arrived.`
+            : 'Record a delivery. Stock and average cost update when you save.'
+        }
+      />
       <div className="flex flex-col gap-4">
+        <ErrorNote error={errors.purchase_order_id && { message: errors.purchase_order_id }} />
         <Panel>
           <div className="grid grid-cols-3 gap-4">
             <Select
+              disabled={!!order}
               label="Supplier"
               optional
               value={head.supplier_id}
@@ -155,7 +178,7 @@ export function NewStockInPage() {
           <span className="tabular text-sm text-ink-secondary">
             Total <span className="ml-2 text-[15px] font-semibold text-ink">{formatMoney(total)}</span>
           </span>
-          <Button onClick={() => navigate('/inventory/stock-ins')}>Cancel</Button>
+          <Button onClick={() => navigate(order ? `/inventory/purchase-orders/${order.id}` : '/inventory/stock-ins')}>Cancel</Button>
           <Button variant="primary" disabled={!lines.length} loading={save.isPending} onClick={submit}>Save stock in</Button>
         </div>
       </div>
@@ -184,6 +207,12 @@ export function StockInPage() {
             items={[
               ['Supplier', s.supplier_name],
               ['Reference', s.reference],
+              s.purchase_order_id && [
+                'Purchase order',
+                <Link to={`/inventory/purchase-orders/${s.purchase_order_id}`} className="font-mono text-[13px] text-accent hover:underline">
+                  {s.purchase_order_no}
+                </Link>,
+              ],
               ['Received', formatDateTime(s.created_at, company?.timezone)],
               ['Received by', s.created_by],
               s.note && ['Note', s.note],

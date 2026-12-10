@@ -7,29 +7,32 @@ import (
 )
 
 const (
-	StockCollection      = "inv_stock"
-	LedgerCollection     = "inv_ledger"
-	SupplierCollection   = "inv_suppliers"
-	StockInCollection    = "inv_stock_ins"
-	AdjustmentCollection = "inv_adjustments"
-	CountCollection      = "inv_counts"
-	TransferCollection   = "inv_transfers"
-	SettingsCollection   = "inv_settings"
-	CounterCollection    = "inv_counters"
-	SettingsID           = "settings"
+	StockCollection          = "inv_stock"
+	LedgerCollection         = "inv_ledger"
+	SupplierCollection       = "inv_suppliers"
+	StockInCollection        = "inv_stock_ins"
+	AdjustmentCollection     = "inv_adjustments"
+	CountCollection          = "inv_counts"
+	TransferCollection       = "inv_transfers"
+	PurchaseOrderCollection  = "inv_purchase_orders"
+	SupplierReturnCollection = "inv_supplier_returns"
+	SettingsCollection       = "inv_settings"
+	CounterCollection        = "inv_counters"
+	SettingsID               = "settings"
 )
 
 // Movement types in the ledger.
 const (
-	MoveSale        = "sale"
-	MoveVoid        = "void"
-	MoveReturn      = "return"
-	MoveOpening     = "opening"
-	MoveStockIn     = "stock_in"
-	MoveAdjustment  = "adjustment"
-	MoveCount       = "count"
-	MoveTransferOut = "transfer_out"
-	MoveTransferIn  = "transfer_in"
+	MoveSale           = "sale"
+	MoveVoid           = "void"
+	MoveReturn         = "return"
+	MoveOpening        = "opening"
+	MoveStockIn        = "stock_in"
+	MoveAdjustment     = "adjustment"
+	MoveCount          = "count"
+	MoveTransferOut    = "transfer_out"
+	MoveTransferIn     = "transfer_in"
+	MoveSupplierReturn = "supplier_return"
 )
 
 const (
@@ -42,6 +45,9 @@ const (
 	StatusDraft      = "draft"
 	StatusDispatched = "dispatched"
 	StatusReceived   = "received"
+	// Purchase orders: draft -> ordered -> partly received -> received, or draft/ordered -> cancelled.
+	StatusOrdered = "ordered"
+	StatusPartial = "partial"
 )
 
 var AdjustmentReasons = []string{"damaged", "expired", "lost", "found", "correction", "internal_use"}
@@ -101,18 +107,20 @@ type Line struct {
 }
 
 type StockIn struct {
-	ID           bson.ObjectID  `bson:"_id" json:"id"`
-	BranchID     bson.ObjectID  `bson:"branch_id" json:"branch_id"`
-	Number       string         `bson:"number" json:"number"`
-	SupplierID   *bson.ObjectID `bson:"supplier_id" json:"supplier_id"`
-	SupplierName string         `bson:"supplier_name" json:"supplier_name"`
-	Reference    string         `bson:"reference" json:"reference"` // supplier invoice / delivery receipt no.
-	Note         string         `bson:"note" json:"note"`
-	Lines        []Line         `bson:"lines" json:"lines"`
-	Total        int64          `bson:"total" json:"total"`
-	CreatedByID  string         `bson:"created_by_id" json:"created_by_id"`
-	CreatedBy    string         `bson:"created_by" json:"created_by"`
-	CreatedAt    time.Time      `bson:"created_at" json:"created_at"`
+	ID              bson.ObjectID  `bson:"_id" json:"id"`
+	BranchID        bson.ObjectID  `bson:"branch_id" json:"branch_id"`
+	Number          string         `bson:"number" json:"number"`
+	SupplierID      *bson.ObjectID `bson:"supplier_id" json:"supplier_id"`
+	SupplierName    string         `bson:"supplier_name" json:"supplier_name"`
+	Reference       string         `bson:"reference" json:"reference"` // supplier invoice / delivery receipt no.
+	PurchaseOrderID *bson.ObjectID `bson:"purchase_order_id,omitempty" json:"purchase_order_id,omitempty"`
+	PurchaseOrderNo string         `bson:"purchase_order_no,omitempty" json:"purchase_order_no,omitempty"`
+	Note            string         `bson:"note" json:"note"`
+	Lines           []Line         `bson:"lines" json:"lines"`
+	Total           int64          `bson:"total" json:"total"`
+	CreatedByID     string         `bson:"created_by_id" json:"created_by_id"`
+	CreatedBy       string         `bson:"created_by" json:"created_by"`
+	CreatedAt       time.Time      `bson:"created_at" json:"created_at"`
 }
 
 type Adjustment struct {
@@ -201,4 +209,44 @@ type Settings struct {
 	// Adjustments worth more than this (minor units) need approval; 0 means every adjustment does.
 	AdjustmentApprovalThreshold int64     `bson:"adjustment_approval_threshold" json:"adjustment_approval_threshold"`
 	UpdatedAt                   time.Time `bson:"updated_at" json:"updated_at"`
+}
+
+// PurchaseOrder is what a branch ordered from a supplier. It moves no stock: deliveries are
+// stock ins made against it, which add up each line's Received quantity.
+type PurchaseOrder struct {
+	ID           bson.ObjectID `bson:"_id" json:"id"`
+	BranchID     bson.ObjectID `bson:"branch_id" json:"branch_id"`
+	Number       string        `bson:"number" json:"number"`
+	SupplierID   bson.ObjectID `bson:"supplier_id" json:"supplier_id"`
+	SupplierName string        `bson:"supplier_name" json:"supplier_name"`
+	Note         string        `bson:"note" json:"note"`
+	Lines        []OrderLine   `bson:"lines" json:"lines"`
+	Total        int64         `bson:"total" json:"total"`
+	Status       string        `bson:"status" json:"status"`
+	CreatedByID  string        `bson:"created_by_id" json:"created_by_id"`
+	CreatedBy    string        `bson:"created_by" json:"created_by"`
+	CreatedAt    time.Time     `bson:"created_at" json:"created_at"`
+	OrderedAt    *time.Time    `bson:"ordered_at,omitempty" json:"ordered_at,omitempty"`
+	UpdatedAt    time.Time     `bson:"updated_at" json:"updated_at"`
+}
+
+type OrderLine struct {
+	Line     `bson:",inline"`
+	Received int64 `bson:"received" json:"received"` // milli-units delivered so far
+}
+
+// SupplierReturn sends stock back to a supplier; it leaves at the branch's average cost.
+type SupplierReturn struct {
+	ID           bson.ObjectID `bson:"_id" json:"id"`
+	BranchID     bson.ObjectID `bson:"branch_id" json:"branch_id"`
+	Number       string        `bson:"number" json:"number"`
+	SupplierID   bson.ObjectID `bson:"supplier_id" json:"supplier_id"`
+	SupplierName string        `bson:"supplier_name" json:"supplier_name"`
+	Reference    string        `bson:"reference" json:"reference"` // the supplier's return or credit memo no.
+	Note         string        `bson:"note" json:"note"`
+	Lines        []Line        `bson:"lines" json:"lines"` // Qty is positive: the amount sent back
+	Total        int64         `bson:"total" json:"total"`
+	CreatedByID  string        `bson:"created_by_id" json:"created_by_id"`
+	CreatedBy    string        `bson:"created_by" json:"created_by"`
+	CreatedAt    time.Time     `bson:"created_at" json:"created_at"`
 }

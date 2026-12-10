@@ -5,6 +5,7 @@ import (
 
 	mw "pos/api/internal/middlewares"
 	"pos/api/modules/inventory/internal/controllers"
+	"pos/api/modules/inventory/internal/models"
 	"pos/api/modules/inventory/internal/services"
 )
 
@@ -21,7 +22,7 @@ const (
 )
 
 var permissions = map[string]string{
-	PermStockIn:         "Receive stock (stock in)",
+	PermStockIn:         "Receive stock, and create purchase orders and supplier returns",
 	PermAdjust:          "Create stock adjustments",
 	PermApprove:         "Approve adjustments above the approval limit",
 	PermCountsManage:    "Start stock counts and enter counted quantities",
@@ -67,6 +68,20 @@ func registerRoutes(api fiber.Router, h *controllers.Controller, authn fiber.Han
 	b.Post("/stock-ins", mw.Require(PermStockIn), h.CreateStockIn)
 	b.Get("/stock-ins/:id", view, h.StockIn)
 	b.Get("/stock-ins/:id/pdf", view, h.StockInPDF)
+
+	// Purchase orders and supplier returns use the stock in permission: they are the two ends of receiving.
+	b.Get("/purchase-orders", view, h.PurchaseOrders)
+	b.Post("/purchase-orders", mw.Require(PermStockIn), h.CreatePurchaseOrder)
+	b.Get("/purchase-orders/:id", view, h.PurchaseOrder)
+	b.Put("/purchase-orders/:id", mw.Require(PermStockIn), h.UpdatePurchaseOrder)
+	b.Post("/purchase-orders/:id/order", mw.Require(PermStockIn), h.PurchaseOrderStatus(models.StatusOrdered))
+	b.Post("/purchase-orders/:id/cancel", mw.Require(PermStockIn), h.PurchaseOrderStatus(models.StatusCancelled))
+	b.Get("/purchase-orders/:id/pdf", view, h.PurchaseOrderPDF)
+
+	b.Get("/supplier-returns", view, h.SupplierReturns)
+	b.Post("/supplier-returns", mw.Require(PermStockIn), h.CreateSupplierReturn)
+	b.Get("/supplier-returns/:id", view, h.SupplierReturn)
+	b.Get("/supplier-returns/:id/pdf", view, h.SupplierReturnPDF)
 
 	b.Get("/adjustments", view, h.Adjustments)
 	b.Post("/adjustments", mw.Require(PermAdjust), h.CreateAdjustment)

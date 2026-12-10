@@ -182,7 +182,7 @@ func (s *Service) Ledger(ctx context.Context, productID string, p pagination.Par
 }
 
 var moveLabels = map[string]string{models.MoveOpening: "Opening stock", models.MoveStockIn: "Stock in",
-	models.MoveAdjustment: "Adjustment", models.MoveCount: "Stock count"}
+	models.MoveAdjustment: "Adjustment", models.MoveCount: "Stock count", models.MoveSupplierReturn: "Supplier return"}
 
 func (s *Service) LedgerTable(ctx context.Context, productID string) (export.Table, error) {
 	item, err := s.StockItem(ctx, productID)

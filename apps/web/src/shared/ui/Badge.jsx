@@ -22,6 +22,8 @@ const statusTone = {
   negative: 'danger',
   draft: 'warning',
   dispatched: 'warning',
+  ordered: 'accent',
+  partial: 'warning',
   void: 'danger',
   voided: 'danger',
   closed: 'neutral',
@@ -38,7 +40,7 @@ export function Badge({ tone = 'neutral', children }) {
   )
 }
 
-const statusLabel = { dispatched: 'In transit' }
+const statusLabel = { dispatched: 'In transit', partial: 'Partly received' }
 
 export function StatusBadge({ status }) {
   const label = statusLabel[status] ?? status.charAt(0).toUpperCase() + status.slice(1)
