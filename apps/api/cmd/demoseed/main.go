@@ -16,6 +16,7 @@ import (
 	"math/big"
 	"net/http"
 	"os"
+	"sync"
 	"time"
 )
 
@@ -27,36 +28,66 @@ var (
 	days     = flag.Int("days", 21, "days of sales history for -activity")
 )
 
+// client.auth is ownerAuth for the owner, whose session is renewed when it expires: a history
+// run against a remote database outlasts an access token.
 type client struct{ auth, branch string }
 
+const ownerAuth = "owner"
+
+var session struct {
+	sync.Mutex
+	token string
+}
+
+func signIn() {
+	var login struct {
+		AccessToken string `json:"access_token"`
+	}
+	must(client{}.do("POST", "/iam/auth/login", map[string]string{"username": *username, "password": *password}, &login))
+	session.Lock()
+	session.token = login.AccessToken
+	session.Unlock()
+}
+
 func (c client) do(method, path string, body, out any) error {
-	var r io.Reader
+	var payload []byte
 	if body != nil {
-		b, _ := json.Marshal(body)
-		r = bytes.NewReader(b)
+		payload, _ = json.Marshal(body)
 	}
-	req, _ := http.NewRequest(method, *base+path, r)
-	req.Header.Set("Content-Type", "application/json")
-	if c.auth != "" {
-		req.Header.Set("Authorization", c.auth)
+	for attempt := 0; ; attempt++ {
+		req, _ := http.NewRequest(method, *base+path, bytes.NewReader(payload))
+		req.Header.Set("Content-Type", "application/json")
+		auth := c.auth
+		if auth == ownerAuth {
+			session.Lock()
+			auth = "Bearer " + session.token
+			session.Unlock()
+		}
+		if auth != "" {
+			req.Header.Set("Authorization", auth)
+		}
+		if c.branch != "" {
+			req.Header.Set("X-Branch-ID", c.branch)
+		}
+		// Free hosting plans sleep; the first request can take a minute while the service wakes.
+		res, err := (&http.Client{Timeout: 3 * time.Minute}).Do(req)
+		if err != nil {
+			return err
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode == http.StatusUnauthorized && c.auth == ownerAuth && attempt == 0 {
+			signIn()
+			continue
+		}
+		if res.StatusCode >= 300 {
+			return fmt.Errorf("%s %s: %d %s", method, path, res.StatusCode, b)
+		}
+		if out != nil {
+			return json.Unmarshal(b, out)
+		}
+		return nil
 	}
-	if c.branch != "" {
-		req.Header.Set("X-Branch-ID", c.branch)
-	}
-	// Free hosting plans sleep; the first request can take a minute while the service wakes.
-	res, err := (&http.Client{Timeout: 3 * time.Minute}).Do(req)
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-	b, _ := io.ReadAll(res.Body)
-	if res.StatusCode >= 300 {
-		return fmt.Errorf("%s %s: %d %s", method, path, res.StatusCode, b)
-	}
-	if out != nil {
-		return json.Unmarshal(b, out)
-	}
-	return nil
 }
 
 // create posts body and returns the new record's id.
@@ -124,11 +155,8 @@ var catalog = []item{
 
 func main() {
 	flag.Parse()
-	var login struct {
-		AccessToken string `json:"access_token"`
-	}
-	must(client{}.do("POST", "/iam/auth/login", map[string]string{"username": *username, "password": *password}, &login))
-	owner := client{auth: "Bearer " + login.AccessToken}
+	signIn()
+	owner := client{auth: ownerAuth}
 	if *activity {
 		runActivity(owner, *days)
 		return
