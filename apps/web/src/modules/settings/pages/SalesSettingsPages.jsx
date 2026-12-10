@@ -20,7 +20,7 @@ export function PaymentMethodsPage() {
     { key: 'requires_reference', header: 'Reference no.', cell: (m) => (m.requires_reference ? 'Required' : '') },
     { key: 'branches', header: 'Branches', cell: (m) => (m.branch_ids.length ? m.branch_ids.map((id) => code[id] ?? '–').join(', ') : 'All') },
     { key: 'sort_order', header: 'Order', sortable: true, align: 'right' },
-    { key: 'system', header: 'Type', cell: (m) => (m.system ? <Badge>Built-in</Badge> : '') },
+    { key: 'system', header: 'Type', cell: (m) => (m.system ? <Badge>Built-in</Badge> : m.kind === 'account' ? <Badge tone="accent">Charge to account</Badge> : '') },
     { key: 'active', header: 'Status', cell: activeBadge },
   ]
   return (
@@ -33,19 +33,33 @@ export function PaymentMethodsPage() {
       empty="No payment methods."
       noun="payment method"
       canManage={canManage}
-      initial={(m) => (m ? { ...m } : { name: '', requires_reference: false, branch_ids: [], sort_order: 10, active: true, system: false })}
-      toBody={(v) => ({ name: v.name, requires_reference: v.requires_reference, branch_ids: v.branch_ids, sort_order: Number(v.sort_order) || 0, active: v.active })}
+      initial={(m) => (m ? { ...m } : { name: '', kind: 'other', requires_reference: false, branch_ids: [], sort_order: 10, active: true, system: false })}
+      toBody={(v) => ({ name: v.name, kind: v.kind, requires_reference: v.requires_reference, branch_ids: v.branch_ids, sort_order: Number(v.sort_order) || 0, active: v.active })}
       Form={PaymentMethodForm}
       formProps={{ branches: branches?.data ?? [] }}
     />
   )
 }
 
-function PaymentMethodForm({ value: v, set, errors, branches }) {
+function PaymentMethodForm({ value: v, set, errors, branches, isNew }) {
   const toggleBranch = (id) => set({ branch_ids: v.branch_ids.includes(id) ? v.branch_ids.filter((b) => b !== id) : [...v.branch_ids, id] })
   return (
     <>
       <Input label="Name" placeholder="e.g. GCash" value={v.name} error={errors.name} onChange={(e) => set({ name: e.target.value })} />
+      {!v.system && (
+        <Select
+          label="Type"
+          disabled={!isNew}
+          hint={isNew ? 'Charge to account puts the sale on a customer account, paid later. It can\'t be changed after saving.' : 'The type can\'t be changed after saving.'}
+          value={v.kind}
+          error={errors.kind}
+          onChange={(e) => set({ kind: e.target.value })}
+          options={[
+            { value: 'other', label: 'Paid now (card, e-wallet, bank transfer)' },
+            { value: 'account', label: 'Charge to account' },
+          ]}
+        />
+      )}
       {!v.system && (
         <Checkbox
           label="Require a reference number"

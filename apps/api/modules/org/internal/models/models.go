@@ -18,6 +18,7 @@ const (
 	StatusArchived          = "archived"
 	PaymentKindCash         = "cash"
 	PaymentKindOther        = "other"
+	PaymentKindAccount      = "account" // charged to a customer account, paid later
 )
 
 type Company struct {

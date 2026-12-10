@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 
@@ -44,7 +45,7 @@ func (s *Service) ingestSale(ctx context.Context, src contract.Source, rec contr
 			return err
 		}
 		return s.bus.Publish(ctx, contract.EventSaleCompleted, contract.SaleCompleted{SaleID: sale.ID, Number: sale.Number,
-			BranchID: src.BranchID, Lines: stockLines(sale.Lines, nil)})
+			BranchID: src.BranchID, Lines: stockLines(sale.Lines, nil), Account: account(sale.Customer, charged(sale.Payments), sale.At)})
 	})
 	if errors.Is(err, errDuplicate) {
 		return result(rec, contract.Duplicate, ""), nil
@@ -201,7 +202,7 @@ func (s *Service) verifySale(ctx context.Context, c *check, id string, in *dto.S
 		Subtotal: in.Totals.Subtotal, Exempted: in.Totals.Exempted, Discount: in.Totals.Discount, Tax: in.Totals.Tax,
 		Rounding: in.Totals.Rounding, Total: in.Totals.Total, Change: in.Change, Status: models.StatusCompleted, UpdatedAt: c.src.ReceivedAt}
 	if in.Customer != nil {
-		sale.Customer = &models.Customer{Name: in.Customer.Name, TaxID: in.Customer.TaxID, Address: in.Customer.Address}
+		sale.Customer = &models.Customer{ID: in.Customer.ID, Name: in.Customer.Name, TaxID: in.Customer.TaxID, Address: in.Customer.Address}
 	}
 
 	input := posengine.Input{TaxInclusive: ref.company.TaxInclusive, Promos: ref.promos, Rounding: in.RoundingStep}
@@ -293,6 +294,9 @@ func (s *Service) verifySale(ctx context.Context, c *check, id string, in *dto.S
 		tender[i] = posengine.Payment{Amount: p.Amount, Cash: pay.Kind == orgc.PaymentKindCash}
 		sale.Payments = append(sale.Payments, pay)
 	}
+	if charged(sale.Payments) > 0 && (sale.Customer == nil || sale.Customer.ID == "") {
+		c.flag(ExPaymentMismatch, "The payments on the sale don't check out.", "charged to an account, but no customer account was chosen")
+	}
 	if change, err := posengine.Tender(in.Totals.Total, tender); err != nil {
 		c.flag(ExPaymentMismatch, "The payments on the sale don't check out.", err.Error())
 	} else if change != in.Change {
@@ -310,4 +314,23 @@ func (s *Service) verifySale(ctx context.Context, c *check, id string, in *dto.S
 		c.flag(ExDuplicateNumber, "Another sale from this register already has this receipt number.", in.Number)
 	}
 	return sale, nil
+}
+
+// charged is the part of the payments put on a customer account.
+func charged(payments []models.Payment) int64 {
+	var n int64
+	for _, p := range payments {
+		if p.Kind == orgc.PaymentKindAccount {
+			n += p.Amount
+		}
+	}
+	return n
+}
+
+// account is what a sale, void or return does to a customer account; nothing without a customer.
+func account(c *models.Customer, amount int64, at time.Time) contract.Account {
+	if c == nil || c.ID == "" || amount == 0 {
+		return contract.Account{At: at}
+	}
+	return contract.Account{CustomerID: c.ID, Amount: amount, At: at}
 }

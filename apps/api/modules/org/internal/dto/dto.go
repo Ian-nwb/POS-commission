@@ -41,6 +41,7 @@ type Register struct {
 
 type PaymentMethod struct {
 	Name              string   `json:"name" validate:"required,max=60"`
+	Kind              string   `json:"kind" validate:"omitempty,oneof=other account"` // set when created only
 	RequiresReference bool     `json:"requires_reference"`
 	BranchIDs         []string `json:"branch_ids" validate:"dive,mongodb"`
 	SortOrder         int      `json:"sort_order" validate:"min=0,max=999"`

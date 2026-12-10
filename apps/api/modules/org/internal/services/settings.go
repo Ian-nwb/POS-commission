@@ -27,6 +27,9 @@ func (s *Service) SavePaymentMethod(ctx context.Context, id *bson.ObjectID, in d
 	t := now()
 	var before *models.PaymentMethod
 	m := models.PaymentMethod{ID: bson.NewObjectID(), Kind: models.PaymentKindOther, CreatedAt: t}
+	if in.Kind == models.PaymentKindAccount {
+		m.Kind = models.PaymentKindAccount
+	}
 	if id != nil {
 		cur, err := s.repo.PaymentMethods.ByID(ctx, *id)
 		if database.IsNotFound(err) {

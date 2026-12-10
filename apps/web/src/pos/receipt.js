@@ -36,6 +36,7 @@ export function receiptHtml(sale, setup, { reprint = false, cashierName = '' } =
     .join('')
   const t = sale.totals
   const refs = [...sale.discounts, ...sale.lines.flatMap((l) => l.discounts)].filter((d) => d.reference)
+  const onAccount = sale.payments.some((p) => setup.payment_methods.find((m) => m.id === p.method_id)?.kind === 'account')
   return [
     header(setup),
     reprint ? '<p class="c b">REPRINT</p>' : '',
@@ -56,6 +57,7 @@ export function receiptHtml(sale, setup, { reprint = false, cashierName = '' } =
     sale.change ? row('Change', formatMoney(sale.change)) : '',
     setup.company.tax_inclusive ? row('Tax included', formatMoney(t.tax)) : row('Tax', formatMoney(t.tax)),
     ...refs.map((d) => `<p>${esc(d.reference)}</p>`),
+    onAccount ? '<hr><p>Charged to account. Received the above in good order.</p><br><br><p>Signature over printed name</p>' : '',
     '<hr>',
     setup.company.receipt?.footer ? `<p class="c">${esc(setup.company.receipt.footer)}</p>` : '',
   ].join('')

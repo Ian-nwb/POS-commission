@@ -86,11 +86,19 @@ type StockLine struct {
 	Qty       int64  `bson:"qty"` // milli-units, positive
 }
 
+// Account is the part of a sale, void or return that goes on a customer account.
+type Account struct {
+	CustomerID string    `bson:"customer_id,omitempty"`
+	Amount     int64     `bson:"amount,omitempty"` // charged (sale) or credited back (void, return); 0 = none
+	At         time.Time `bson:"at"`               // when it happened at the register
+}
+
 type SaleCompleted struct {
 	SaleID   string      `bson:"sale_id"`
 	Number   string      `bson:"number"`
 	BranchID string      `bson:"branch_id"`
 	Lines    []StockLine `bson:"lines"`
+	Account  Account     `bson:"account"`
 }
 
 type SaleVoided struct {
@@ -98,6 +106,7 @@ type SaleVoided struct {
 	Number   string      `bson:"number"`
 	BranchID string      `bson:"branch_id"`
 	Lines    []StockLine `bson:"lines"`
+	Account  Account     `bson:"account"`
 }
 
 type ReturnProcessed struct {
@@ -106,6 +115,7 @@ type ReturnProcessed struct {
 	SaleID   string      `bson:"sale_id"`
 	BranchID string      `bson:"branch_id"` // where the goods came back
 	Lines    []StockLine `bson:"lines"`     // restockable lines only
+	Account  Account     `bson:"account"`
 }
 
 type ShiftClosed struct {

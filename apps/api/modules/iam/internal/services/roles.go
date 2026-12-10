@@ -128,11 +128,12 @@ var defaultRoles = []models.Role{
 			"inventory.stock_in.create", "inventory.adjustments.create", "inventory.adjustments.approve",
 			"inventory.counts.manage", "inventory.counts.post", "inventory.suppliers.manage", "inventory.settings.manage", "inventory.transfers.manage",
 			"inventory.reports.view", "sales.view", "sales.exceptions.manage", "sales.sell", "sales.void.approve", "sales.return.approve",
-			"sales.discount.approve", "sales.price.override", "sales.shift.approve", "possync.devices.manage", "reporting.view"}},
+			"sales.discount.approve", "sales.price.override", "sales.shift.approve", "possync.devices.manage", "reporting.view",
+			"customers.view", "customers.manage", "customers.payments.record"}},
 	{Key: "cashier", Name: "Cashier", Description: "Point of sale only, in assigned branches.", Permissions: []string{"sales.sell"}},
 	{Key: "inventory_clerk", Name: "Inventory Clerk", Description: "Stock in, counts, transfers and adjustments.",
 		Permissions: []string{"inventory.stock_in.create", "inventory.adjustments.create", "inventory.counts.manage", "inventory.suppliers.manage", "inventory.transfers.manage", "inventory.reports.view"}},
-	{Key: "viewer", Name: "Viewer", Description: "Read-only reports and exports.", Permissions: []string{"sales.view", "reporting.view", "inventory.reports.view"}},
+	{Key: "viewer", Name: "Viewer", Description: "Read-only reports and exports.", Permissions: []string{"sales.view", "reporting.view", "inventory.reports.view", "customers.view"}},
 }
 
 // Seed ensures the built-in roles exist and creates the first Owner account from config.

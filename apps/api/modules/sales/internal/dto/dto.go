@@ -84,6 +84,7 @@ type Payment struct {
 }
 
 type Customer struct {
+	ID      string `json:"id" validate:"omitempty,mongodb"` // a customer account, when the sale is charged to one
 	Name    string `json:"name" validate:"max=160"`
 	TaxID   string `json:"tax_id" validate:"max=50"`
 	Address string `json:"address" validate:"max=300"`

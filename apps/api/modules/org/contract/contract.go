@@ -35,12 +35,15 @@ type Register struct {
 	Active   bool   `json:"active"`
 }
 
-const PaymentKindCash = "cash"
+const (
+	PaymentKindCash    = "cash"
+	PaymentKindAccount = "account" // charged to a customer account, paid later
+)
 
 type PaymentMethod struct {
 	ID                string
 	Name              string
-	Kind              string // cash | card | ewallet | bank | other
+	Kind              string // cash | other | account
 	RequiresReference bool
 	BranchIDs         []string // empty = all branches
 	SortOrder         int

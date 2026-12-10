@@ -93,6 +93,7 @@ type Payment struct {
 }
 
 type Customer struct {
+	ID      string `bson:"id,omitempty" json:"id,omitempty"` // the customer account charged, if any
 	Name    string `bson:"name" json:"name"`
 	TaxID   string `bson:"tax_id" json:"tax_id"`
 	Address string `bson:"address" json:"address"`

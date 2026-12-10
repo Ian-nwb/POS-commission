@@ -151,6 +151,17 @@ type Setup struct {
 	PaymentMethods []PaymentMethod `json:"payment_methods"`
 	DiscountTypes  []DiscountType  `json:"discount_types"`
 	Users          []User          `json:"users"`
+	// shortcut: every account goes out on each sync; page them like products past a few thousand.
+	Customers []Customer `json:"customers"` // accounts that can be charged; balances as of this sync
+}
+
+type Customer struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	TaxID       string `json:"tax_id"`
+	Address     string `json:"address"`
+	CreditLimit int64  `json:"credit_limit"`
+	Balance     int64  `json:"balance"`
 }
 
 // Changes is one page of the change feed. The small sets in Setup are always sent whole.
@@ -262,7 +273,7 @@ func (s *Service) setup(ctx context.Context, d models.Device) (Setup, error) {
 	}
 	out.SalesSettings = map[string]any{"over_short_threshold": st.OverShortThreshold}
 	// Empty lists go out as [] so the register never sees null.
-	out.TaxRates, out.PaymentMethods, out.DiscountTypes, out.Users = []TaxRate{}, []PaymentMethod{}, []DiscountType{}, []User{}
+	out.TaxRates, out.PaymentMethods, out.DiscountTypes, out.Users, out.Customers = []TaxRate{}, []PaymentMethod{}, []DiscountType{}, []User{}, []Customer{}
 
 	rates, err := s.org.TaxRates(ctx)
 	if err != nil {
@@ -300,6 +311,15 @@ func (s *Service) setup(ctx context.Context, d models.Device) (Setup, error) {
 			}
 		}
 		out.Users = append(out.Users, User{ID: u.ID, Username: u.Username, Name: u.Name, Active: u.Active, Permissions: perms, PINHash: u.PINHash})
+	}
+	if s.customers != nil {
+		accounts, err := s.customers.Accounts(ctx)
+		if err != nil {
+			return out, err
+		}
+		for _, a := range accounts {
+			out.Customers = append(out.Customers, Customer{ID: a.ID, Name: a.Name, TaxID: a.TaxID, Address: a.Address, CreditLimit: a.CreditLimit, Balance: a.Balance})
+		}
 	}
 	return out, nil
 }

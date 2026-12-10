@@ -71,7 +71,7 @@ func (s *Service) ingestVoid(ctx context.Context, src contract.Source, rec contr
 			return err
 		}
 		return s.bus.Publish(ctx, contract.EventSaleVoided, contract.SaleVoided{SaleID: sale.ID, Number: sale.Number,
-			BranchID: sale.BranchID.Hex(), Lines: stockLines(sale.Lines, nil)})
+			BranchID: sale.BranchID.Hex(), Lines: stockLines(sale.Lines, nil), Account: account(sale.Customer, charged(sale.Payments), void.At)})
 	})
 	if errors.Is(err, errDuplicate) {
 		return result(rec, contract.Duplicate, ""), nil
@@ -149,6 +149,10 @@ func (s *Service) ingestReturn(ctx context.Context, src contract.Source, rec con
 		refunded += p.Amount
 		ret.Refunds = append(ret.Refunds, pay)
 	}
+	credited := charged(ret.Refunds)
+	if credited > 0 && (sale.Customer == nil || sale.Customer.ID == "") {
+		c.flag(ExRefundMismatch, "The refund doesn't match what the server computes from the sale.", "refunded to an account, but the sale wasn't charged to one")
+	}
 	if lineRefunds != in.RefundTotal || (refunded != in.RefundTotal && in.ExchangeSaleID == "") {
 		c.flag(ExRefundMismatch, "The refund doesn't match what the server computes from the sale.",
 			fmt.Sprintf("lines %s, refund total %s, paid out %s", units.FormatMoney(lineRefunds), units.FormatMoney(in.RefundTotal), units.FormatMoney(refunded)))
@@ -183,7 +187,7 @@ func (s *Service) ingestReturn(ctx context.Context, src contract.Source, rec con
 			}
 		}
 		return s.bus.Publish(ctx, contract.EventReturnProcessed, contract.ReturnProcessed{ReturnID: ret.ID, Number: ret.Number,
-			SaleID: sale.ID, BranchID: src.BranchID, Lines: restock})
+			SaleID: sale.ID, BranchID: src.BranchID, Lines: restock, Account: account(sale.Customer, credited, ret.At)})
 	})
 	if errors.Is(err, errDuplicate) {
 		return result(rec, contract.Duplicate, ""), nil

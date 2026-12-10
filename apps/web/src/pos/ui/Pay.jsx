@@ -20,6 +20,8 @@ export default function Pay({ priced, input, onClose }) {
   const [method, setMethod] = useState(methods[0])
   const [amount, setAmount] = useState(() => moneyInput(remaining))
   const [reference, setReference] = useState('')
+  const accounts = setup.customers ?? []
+  const [accountId, setAccountId] = useState(() => (accounts.some((a) => a.id === cart.customer?.id) ? cart.customer.id : ''))
   const [error, setError] = useState(null)
   const [done, setDone] = useState(null)
   const [busy, setBusy] = useState(false)
@@ -34,7 +36,16 @@ export default function Pay({ priced, input, onClose }) {
     if (!(value > 0)) return setError('Enter an amount above zero.')
     if (method.requires_reference && !reference.trim()) return setError(`Enter the ${method.name} reference number.`)
     if (method.kind !== 'cash' && value > remaining) return setError(`${method.name} can't be more than the amount due.`)
-    setPays([...payments, { method, amount: value, reference: reference.trim() }])
+    let account
+    if (method.kind === 'account') {
+      account = accounts.find((a) => a.id === accountId)
+      if (!account) return setError('Choose the customer account to charge.')
+      if (payments.some((p) => p.account)) return setError('This sale is already charged to an account.')
+      // shortcut: the balance is as of the last sync, so charges made since on other registers aren't counted until then.
+      const available = account.credit_limit - account.balance
+      if (value > available) return setError(`${account.name} has ${formatMoney(Math.max(available, 0))} of credit left.`)
+    }
+    setPays([...payments, { method, amount: value, reference: reference.trim(), account }])
     setReference('')
     setError(null)
   }
@@ -44,7 +55,10 @@ export default function Pay({ priced, input, onClose }) {
     setError(null)
     try {
       const change = await tender(total, payments.map((p) => ({ amount: p.amount, cash: p.method.kind === 'cash' })))
-      const sale = await addSale(salePayload({ cart, input, priced, payments, change, shift, cashier }), setup)
+      // A charge to an account makes that account the sale's customer, for the receipt and the statement.
+      const charged = payments.find((p) => p.account)?.account
+      const customer = charged ? { id: charged.id, name: charged.name, tax_id: charged.tax_id, address: charged.address } : cart.customer
+      const sale = await addSale(salePayload({ cart: { ...cart, customer }, input, priced, payments, change, shift, cashier }), setup)
       printReceipt(sale, setup, { cashierName: cashier.name })
       const credit = payments.find((p) => p.credit)?.amount ?? 0
       clearCart()
@@ -106,7 +120,7 @@ export default function Pay({ priced, input, onClose }) {
           <ul className="flex flex-col gap-1">
             {payments.map((p, i) => (
               <li key={i} className="flex items-center justify-between rounded-sm bg-surface-muted px-3 py-2 text-sm">
-                <span>{p.credit ? 'Exchange credit (cash)' : p.method.name}{p.reference && ` · ${p.reference}`}</span>
+                <span>{p.credit ? 'Exchange credit (cash)' : p.method.name}{p.account && ` · ${p.account.name}`}{p.reference && ` · ${p.reference}`}</span>
                 <span className="flex items-center gap-3">
                   <Money v={p.amount} />
                   {!p.credit && <button type="button" aria-label={`Remove ${p.method.name} payment`} className="text-ink-muted hover:text-danger" onClick={() => setPays(payments.filter((_, j) => j !== i))}><Trash2 size={16} /></button>}
@@ -125,6 +139,7 @@ export default function Pay({ priced, input, onClose }) {
                 </button>
               ))}
             </div>
+            {method?.kind === 'account' && <AccountPicker accounts={accounts} value={accountId} onChange={(id) => (setAccountId(id), setError(null))} />}
             <div className="grid grid-cols-2 gap-3">
               <PosInput label={`${method?.name} amount`} inputMode="decimal" autoFocus value={amount} onFocus={(e) => e.target.select()} onChange={(e) => setAmount(e.target.value)} />
               {method?.requires_reference && <PosInput label="Reference number" value={reference} onChange={(e) => setReference(e.target.value)} />}
@@ -149,5 +164,26 @@ export default function Pay({ priced, input, onClose }) {
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     </Modal>
+  )
+}
+
+function AccountPicker({ accounts, value, onChange }) {
+  if (!accounts.length) return <p className="text-sm text-ink-secondary">No customer accounts are set up. Add them in the back office under Customers.</p>
+  const a = accounts.find((x) => x.id === value)
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor="pos-account" className="text-[13px] font-medium text-ink-secondary">Customer account</label>
+      <select id="pos-account" value={value} onChange={(e) => onChange(e.target.value)} className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-base">
+        <option value="">Choose a customer</option>
+        {accounts.map((x) => (
+          <option key={x.id} value={x.id}>{x.name}</option>
+        ))}
+      </select>
+      {a && (
+        <p className="tabular text-xs text-ink-muted">
+          Owes {formatMoney(a.balance)} of a {formatMoney(a.credit_limit)} limit, as of the last sync.
+        </p>
+      )}
+    </div>
   )
 }

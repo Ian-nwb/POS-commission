@@ -22,6 +22,7 @@ import (
 	"pos/api/internal/utils/apperror"
 	"pos/api/internal/utils/httpx"
 	catc "pos/api/modules/catalog/contract"
+	custc "pos/api/modules/customers/contract"
 	iamc "pos/api/modules/iam/contract"
 	invc "pos/api/modules/inventory/contract"
 	orgc "pos/api/modules/org/contract"
@@ -42,13 +43,14 @@ type Service struct {
 	catalog   catc.Reader
 	org       orgc.Reader
 	iam       iamc.Reader
-	inventory invc.Reader // nil when the inventory module is disabled
+	inventory invc.Reader  // nil when the inventory module is disabled
+	customers custc.Reader // nil when the customers module is disabled
 	bus       *events.Bus
 	log       *slog.Logger
 }
 
-func New(db *database.DB, repo *repositories.Repositories, a *audit.Recorder, bus *events.Bus, log *slog.Logger, sales salc.Ingester, cat catc.Reader, org orgc.Reader, iam iamc.Reader, inv invc.Reader) *Service {
-	return &Service{db: db, repo: repo, audit: a, bus: bus, log: log, sales: sales, catalog: cat, org: org, iam: iam, inventory: inv}
+func New(db *database.DB, repo *repositories.Repositories, a *audit.Recorder, bus *events.Bus, log *slog.Logger, sales salc.Ingester, cat catc.Reader, org orgc.Reader, iam iamc.Reader, inv invc.Reader, cust custc.Reader) *Service {
+	return &Service{db: db, repo: repo, audit: a, bus: bus, log: log, sales: sales, catalog: cat, org: org, iam: iam, inventory: inv, customers: cust}
 }
 
 func now() time.Time { return time.Now().UTC() }

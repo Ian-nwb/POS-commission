@@ -24,6 +24,8 @@ import (
 	"pos/api/internal/database"
 	"pos/api/internal/utils/httpx"
 	"pos/api/modules/catalog"
+	"pos/api/modules/customers"
+	custc "pos/api/modules/customers/contract"
 	"pos/api/modules/iam"
 	"pos/api/modules/inventory"
 	invc "pos/api/modules/inventory/contract"
@@ -73,6 +75,11 @@ func run() error {
 	catalogMod := catalog.New(deps, orgMod.Reader())
 	inventoryMod := inventory.New(deps, catalogMod.Reader(), orgMod.Reader())
 	salesMod := sales.New(deps, catalogMod.Reader(), orgMod.Reader(), iamMod.Reader())
+	customersMod := customers.New(deps, orgMod.Reader())
+	var accounts custc.Reader
+	if len(cfg.EnabledModules) == 0 || slices.Contains(cfg.EnabledModules, "customers") {
+		accounts = customersMod.Reader()
+	}
 	var stock invc.Reader
 	if len(cfg.EnabledModules) == 0 || slices.Contains(cfg.EnabledModules, "inventory") {
 		stock = inventoryMod.Reader()
@@ -84,14 +91,15 @@ func run() error {
 		catalogMod,
 		inventoryMod,
 		salesMod,
-		possync.New(deps, salesMod.Ingester(), catalogMod.Reader(), orgMod.Reader(), iamMod.Reader(), stock),
+		customersMod,
+		possync.New(deps, salesMod.Ingester(), catalogMod.Reader(), orgMod.Reader(), iamMod.Reader(), stock, accounts),
 		reportingMod,
 	}, cfg.EnabledModules)
 	if err != nil {
 		return err
 	}
 	names := module.Names(modules)
-	for mod, needs := range map[string][]string{"inventory": {"catalog"}, "sales": {"catalog"}, "possync": {"sales", "catalog"}, "reporting": {"sales", "catalog"}} {
+	for mod, needs := range map[string][]string{"inventory": {"catalog"}, "sales": {"catalog"}, "possync": {"sales", "catalog"}, "customers": {"sales"}, "reporting": {"sales", "catalog"}} {
 		for _, n := range needs {
 			if slices.Contains(names, mod) && !slices.Contains(names, n) {
 				return errors.New("ENABLED_MODULES: " + mod + " needs " + n)

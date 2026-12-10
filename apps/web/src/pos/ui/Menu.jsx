@@ -230,6 +230,14 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
   }, [lines])
 
   const total = refunds.reduce((n, v) => n + v, 0)
+  // A sale charged to an account is refunded to that account first, up to what is still charged.
+  const accountMethod = sale.payments.map((p) => setup.payment_methods.find((m) => m.id === p.method_id)).find((m) => m?.kind === 'account')
+  const stillCharged = accountMethod
+    ? sale.payments.filter((p) => p.method_id === accountMethod.id).reduce((n, p) => n + p.amount, 0) -
+      returns.flatMap((r) => r.refunds ?? []).filter((p) => p.method_id === accountMethod.id).reduce((n, p) => n + p.amount, 0)
+    : 0
+  const toAccount = Math.min(total, Math.max(stillCharged, 0))
+  const toCash = total - toAccount
   const picked = lines.map((l, i) => ({ i, q: parseQty(l.qty || '0'), restock: l.restock, left: l.left })).filter((l) => l.q > 0)
   const partPiece = picked.some((l) => l.q % 1000 !== 0 && !FRACTIONAL_UNITS.includes(sale.lines[l.i].unit))
   const invalid = picked.some((l) => !(l.q <= l.left))
@@ -239,7 +247,8 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
     if (invalid) return setError('A quantity is more than what is left to return.')
     if (partPiece) return setError('Return whole pieces only. Decimals are for items sold by weight or length.')
     if (!reason.trim()) return setError('Enter a reason.')
-    if (!cash) return setError('No cash payment method is set up for refunds.')
+    if (!cash && toCash > 0) return setError('No cash payment method is set up for refunds.')
+    if (exchange && accountMethod) return setError('A sale charged to an account is refunded to the account. Ring up anything new as a new sale.')
     const u = await approve(PERM.return, `Approve return from ${sale.number}`)
     if (!u) return setError('A return needs a manager’s approval.')
     setBusy(true)
@@ -252,7 +261,10 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
         reason: reason.trim(),
         lines: picked.map((l) => ({ line: l.i, qty: l.q, refund: refunds[l.i], restock: l.restock })),
         refund_total: total,
-        refunds: total > 0 ? [{ method_id: cash.id, amount: total, reference: '' }] : [],
+        refunds: [
+          ...(toAccount > 0 ? [{ method_id: accountMethod.id, amount: toAccount, reference: '' }] : []),
+          ...(toCash > 0 ? [{ method_id: cash.id, amount: toCash, reference: '' }] : []),
+        ],
       },
       setup,
     )
@@ -269,8 +281,10 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
       footer={
         <>
           <PosButton onClick={onCancel}>Cancel</PosButton>
-          <PosButton disabled={busy} onClick={() => go(true)}>Exchange</PosButton>
-          <PosButton variant="primary" disabled={busy} onClick={() => go(false)}>Refund {formatMoney(total)} cash</PosButton>
+          {!accountMethod && <PosButton disabled={busy} onClick={() => go(true)}>Exchange</PosButton>}
+          <PosButton variant="primary" disabled={busy} onClick={() => go(false)}>
+            {toAccount > 0 ? `Refund ${formatMoney(total)} to account` : `Refund ${formatMoney(total)} cash`}
+          </PosButton>
         </>
       }
     >
@@ -302,7 +316,14 @@ function ReturnModal({ sale, returns, onDone, onCancel }) {
           </tbody>
         </table>
         <PosInput label="Reason" placeholder="e.g. Wrong size" value={reason} onChange={(e) => setReason(e.target.value)} />
-        <p className="text-sm">Refund <Money v={total} className="font-semibold" />. Exchange puts it toward a new sale instead.</p>
+        {accountMethod ? (
+          <p className="text-sm">
+            Refund <Money v={total} className="font-semibold" />: <Money v={toAccount} /> back to {sale.customer?.name ?? 'the customer'}'s account
+            {toCash > 0 && <>, <Money v={toCash} /> in cash</>}.
+          </p>
+        ) : (
+          <p className="text-sm">Refund <Money v={total} className="font-semibold" />. Exchange puts it toward a new sale instead.</p>
+        )}
         {error && <p role="alert" className="text-sm text-danger">{error}</p>}
       </div>
     </Modal>
