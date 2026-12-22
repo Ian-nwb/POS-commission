@@ -3,7 +3,7 @@
 Point of sale and inventory system for a multi-branch retail business. One web
 app covers the back office (catalog, stock, users, settings, reports) and the
 checkout counter, which keeps selling through internet outages and syncs when
-the connection returns.
+the connection returns. Will add a desktop application later
 
 ## Repository layout
 
